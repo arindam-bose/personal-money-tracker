@@ -593,6 +593,13 @@ function SubscriptionsCard({ ledger: l, months, tags, asOf, year }: { ledger: Le
   const yearly = priced.reduce((a, s) => a + s.yearlyCost!, 0);
   const labels = inRange(MONTH_SHORT, months);
   const perMonth = labels.map((_, i) => subs.reduce((a, s) => a + s.byMonth[months.first - 1 + i]!, 0));
+  // The monthly average counts only the months up to the latest entry: those still ahead would pull it
+  // down. Nor the latest one while nothing is paid in it yet, as it's still under way.
+  const lastMonth = Math.min(months.last, Number(asOf.slice(5, 7)));
+  let shown = Math.max(1, lastMonth - months.first + 1);
+  if (shown > 1 && perMonth[shown - 1] === 0) shown--;
+  const sofar = perMonth.slice(0, shown);
+  const average = Math.round(sofar.reduce((a, b) => a + b, 0) / sofar.length);
   const [, c2] = seriesColors();
   const member = viewedMember()?.id ?? "";
   // Exactly the entries the row counts: the same name (ignoring case and spacing) with a Subscription
@@ -613,7 +620,19 @@ function SubscriptionsCard({ ledger: l, months, tags, asOf, year }: { ledger: Le
     tooltip: { ...(baseOption().tooltip as object), trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: money },
     xAxis: { type: "category", data: labels, ...axisStyle(), splitLine: { show: false } },
     yAxis: moneyAxis(),
-    series: [{ name: "Subscriptions", type: "bar", barMaxWidth: 24, data: perMonth, itemStyle: { color: c2, borderRadius: [4, 4, 0, 0] } }],
+    series: [{
+      name: "Subscriptions", type: "bar", barMaxWidth: 24, data: perMonth, itemStyle: { color: c2, borderRadius: [4, 4, 0, 0] },
+      markLine: {
+        silent: true, symbol: "none", animation: false,
+        lineStyle: { color: token("--text"), type: "dashed", width: 1, opacity: 0.6 },
+        label: {
+          position: "insideEndTop", color: token("--muted"),
+          formatter: () => `Average {v|${formatCompact(average)}}`,
+          rich: { v: { color: token("--muted"), fontWeight: "bold" } },
+        },
+        data: [{ yAxis: average }],
+      },
+    }],
   };
   return (
     <Card title={title}
@@ -638,7 +657,7 @@ function SubscriptionsCard({ ledger: l, months, tags, asOf, year }: { ledger: Le
           </div>
         </div>
       </div>
-      <Chart option={option} height={260} label={`Subscription payments per month, ${formatCents(paid)} in all`} />
+      <Chart option={option} height={260} label={`Subscription payments per month, ${formatCents(paid)} in all, ${formatCents(average)} a month on average`} />
       <div class="heatmap-wrap">
         <table class="data-table sub-table">
           <thead>
