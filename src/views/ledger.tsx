@@ -40,6 +40,9 @@ export interface Filters {
   itemTags: string;
 }
 
+/** The filters that, while searching, offer only what the entries found have. */
+type Faceted = "kind" | "account" | "cat" | "tag" | "member";
+
 const NO_FILTERS: Filters = { month: "", from: "", to: "", kind: "", account: "", cat: "", tag: "", member: "", q: "", item: "", itemTags: "" };
 const FILTERS_KEY = "ledger-filters";
 const SORT_KEY = "ledger-sort";
@@ -215,8 +218,8 @@ export function LedgerView() {
     return oldestFirst.value ? out.reverse() : out;
   });
   /**
-   * While searching, what each filter can offer: the kinds, accounts, categories and tags of the
-   * entries found. Each ignores its own choice, so picking a category still leaves the others to
+   * While searching, what each filter can offer: the kinds, accounts, categories, tags and people of
+   * the entries found. Each ignores its own choice, so picking a category still leaves the others to
    * switch to. Null without a search, when every filter offers everything.
    */
   const present = useComputed(() => {
@@ -226,12 +229,13 @@ export function LedgerView() {
     const amount = amountPrefix(f.q);
     const defaultMember = membersOf(current.value?.setup ?? {})[0]!.id;
     const all = allEntries();
-    const without = (key: "kind" | "account" | "cat" | "tag") => all.filter((e) => matches(e, { ...f, [key]: "" }, window, amount, defaultMember));
+    const without = (key: Faceted) => all.filter((e) => matches(e, { ...f, [key]: "" }, window, amount, defaultMember));
     return {
       kind: new Set<string>(without("kind").map((e) => e.kind)),
       account: new Set(without("account").flatMap((e) => (e.kind === "transfer" ? [e.entry.from, e.entry.to] : [e.entry.account]))),
       cat: new Set(without("cat").map((e) => e.entry.cat)),
       tag: new Set(without("tag").flatMap((e) => (e.kind === "expense" ? e.entry.tags : []))),
+      member: new Set(without("member").map((e) => e.entry.member ?? defaultMember)),
     };
   });
   const totals = useComputed(() => {
@@ -339,7 +343,7 @@ export function LedgerView() {
   const memberName = (id: string | undefined) => members.find((m) => m.id === (id ?? members[0]!.id))?.name ?? "?";
   const f = live.value;
   /** Whether a filter offers this choice: all of them without a search, and always the one chosen. */
-  const offers = (key: "kind" | "account" | "cat" | "tag", id: string) => !present.value || present.value[key].has(id) || f[key] === id;
+  const offers = (key: Faceted, id: string) => !present.value || present.value[key].has(id) || f[key] === id;
   // Built on the live filters, so changing any filter also drops values that no longer apply.
   const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => (filters.value = { ...live.value, [key]: value });
   const filtered = Object.entries(f).some(([k, v]) => v !== NO_FILTERS[k as keyof Filters]);
@@ -435,7 +439,7 @@ export function LedgerView() {
           choices={[{ value: "", label: "All tags" }, ...setup.tags.filter((t) => offers("tag", t.id)).map((t) => ({ value: t.id, label: t.name }))]} />
         {household && (
           <SearchSelect value={f.member} aria-label="Person" onChange={(v) => setFilter("member", v)}
-            choices={[{ value: "", label: "All people" }, ...members.map((m) => ({ value: m.id, label: m.name }))]} />
+            choices={[{ value: "", label: "All people" }, ...members.filter((m) => offers("member", m.id)).map((m) => ({ value: m.id, label: m.name }))]} />
         )}
         <select value={oldestFirst.value ? "oldest" : "newest"} aria-label="Sort"
           onChange={(e) => (oldestFirst.value = e.currentTarget.value === "oldest")}>
