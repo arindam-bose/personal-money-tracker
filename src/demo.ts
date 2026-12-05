@@ -7,11 +7,14 @@
 // payment and paying off last month's card. Around those, one-offs and seasons: a gift and a
 // returned jacket in January, a dentist in March, a tax refund and card points in April, returned
 // shoes in June, a July vacation partly from savings, concert tickets a friend paid back, holiday
-// gifts and a December donation.
+// gifts and a December donation. Twice Jane sends money to her mom's bank account.
 //
 // Their subscriptions carry the Subscription tag, for Reports' Subscriptions tab: internet (its
 // price goes up in July), video and music streaming, a gym membership cancelled after May, and
 // two paid once a year, cloud storage and a warehouse club.
+//
+// Two credit cards are in use, each paid off every month: the Rewards Card for most things, and
+// John's Cash Back Card for his gas and the vacation flights.
 //
 // Every account type shows up, and so do the ways an account can end: an old credit-union savings
 // account is emptied and closed in March, a motorcycle (an asset) is sold and closed in April, and
@@ -63,7 +66,7 @@ export function demoYear(year: number, now = new Date()): YearFile {
     if (m <= 5) spend(on(m, 3), "Gym membership", 4500, "a_card", "ce_health-wellness", m === 5 ? { ...sub, notes: "Cancelled: the last one" } : sub);
     // Electricity peaks in winter and summer.
     spend(on(m, 12), "Electric bill", [14500, 13200, 10400, 8800, 9200, 12600, 15800, 16100, 11900, 9000, 10800, 13900][m - 1]!, "a_checking", "ce_bills");
-    spend(on(m, 18), "Gas", 5200 + (m % 3) * 450, "a_card", "ce_transport", john);
+    spend(on(m, 18), "Gas", 5200 + (m % 3) * 450, "a_cashback", "ce_transport", john);
     spend(on(m, 21), "Coffee and bagels", 1250, "a_wallet", "ce_food-drinks");
     spend(on(m, 15), "Farmers market", 3800 + (m % 4) * 300, "a_wallet", "ce_food-drinks");
     spend(on(m, 18), "Food bank donation", m === 12 ? 25000 : 5000, "a_checking", "ce_charity", m === 12 ? { notes: "Year-end gift" } : {});
@@ -87,6 +90,7 @@ export function demoYear(year: number, now = new Date()): YearFile {
   earn(on(1, 15), "Refund - winter jacket", 8999, "a_card", "ci_refunds", { ...john, offsets: "ce_shopping" });
   spend(on(2, 10), "Warehouse club membership", 6500, "a_card", "ce_bills", { tags: ["t_subscription"] });
   spend(on(3, 4), "Cloud storage, yearly", 9999, "a_card", "ce_bills", { tags: ["t_subscription"] });
+  spend(on(3, 20), "Sent to Mom", 50000, "a_checking", "ce_transfer-to-external-account", { notes: "To her own bank account: money leaving the household is spending" });
   spend(on(3, 9), "Dentist", 15000, "a_card", "ce_health-wellness", john);
   // The old credit-union savings: emptied into High-Yield Savings, then closed (below).
   move(on(3, 30), "Move to High-Yield Savings", 150000, "a_old-savings", "a_savings", "ct_general-transfer", { notes: "Closing the old account" });
@@ -97,21 +101,29 @@ export function demoYear(year: number, now = new Date()): YearFile {
   spend(on(6, 7), "Running shoes", 12000, "a_card", "ce_shopping", { notes: "Too small: returned" });
   earn(on(6, 14), "Refund - running shoes", 12000, "a_card", "ci_refunds", { offsets: "ce_shopping" });
   move(on(7, 1), "For the vacation", 80000, "a_savings", "a_checking", "ct_savings-takeout");
-  spend(on(7, 2), "Flights to Lisbon", 62000, "a_card", "ce_transport", { tags: ["t_vacation"] });
+  spend(on(7, 2), "Flights to Lisbon", 62000, "a_cashback", "ce_transport", { ...john, tags: ["t_vacation"] });
   spend(on(7, 16), "Hotel in Lisbon", 48000, "a_card", "ce_housing", { tags: ["t_vacation"] });
   spend(on(7, 18), "Dinners in Lisbon", 21500, "a_card", "ce_food-drinks", { tags: ["t_vacation"] });
   spend(on(8, 8), "Concert tickets for four", 18000, "a_card", "ce_personal-care-activities");
   earn(on(8, 12), "Sam paid back two tickets", 9000, "a_checking", "ci_paid-back", { offsets: "ce_personal-care-activities" });
+  spend(on(9, 20), "Sent to Mom", 50000, "a_checking", "ce_transfer-to-external-account", { notes: "Help with her roof repair" });
   spend(on(11, 27), "Holiday gifts", 30000, "a_card", "ce_shopping", { tags: ["t_holidays"] });
   spend(on(12, 12), "Holiday gifts", 25000, "a_card", "ce_shopping", { tags: ["t_holidays"] });
 
-  // Paying the card on the 25th: in January, what it owed on the 1st; after that, last month's charges.
-  for (let m = 1; m <= lastMonth; m++) {
-    const prev = m === 1 ? null : on(m - 1, 1).slice(0, 7);
-    const charged = prev === null ? 45000
-      : expenses.filter((e) => e.account === "a_card" && e.date.startsWith(prev)).reduce((s, e) => s + e.amount, 0)
-        - earnings.filter((e) => e.account === "a_card" && e.date.startsWith(prev)).reduce((s, e) => s + e.amount, 0);
-    if (charged > 0) move(on(m, 25), "Pay Rewards Card", charged, "a_checking", "a_card", "ct_payment-to-cc", { notes: m === 1 ? "Last year's statement" : "Last month's statement" });
+  // Paying each card on the 25th: in January, what it owed on the 1st; after that, last month's charges.
+  const cards: [string, string, number, string?][] = [["a_card", "Pay Rewards Card", 45000], ["a_cashback", "Pay Cash Back Card", 0, "m_john"]];
+  for (const [card, item, owedJan1, member] of cards) {
+    for (let m = 1; m <= lastMonth; m++) {
+      const prev = m === 1 ? null : on(m - 1, 1).slice(0, 7);
+      const charged = prev === null ? owedJan1
+        : expenses.filter((e) => e.account === card && e.date.startsWith(prev)).reduce((s, e) => s + e.amount, 0)
+          - earnings.filter((e) => e.account === card && e.date.startsWith(prev)).reduce((s, e) => s + e.amount, 0);
+      if (charged > 0) {
+        move(on(m, 25), item, charged, "a_checking", card, "ct_payment-to-cc", {
+          notes: m === 1 ? "Last year's statement" : "Last month's statement", ...(member ? { member } : {}),
+        });
+      }
+    }
   }
 
   // What the investments and the car were worth, as Jane read them now and then.
@@ -128,6 +140,7 @@ export function demoYear(year: number, now = new Date()): YearFile {
     closedBy({ id: "a_old-savings", name: "Credit Union Savings", type: "savings", ref: "**0042", opening: 150000 }, on(3, 31)),
     // A card that owes money opens negative.
     { id: "a_card", name: "Rewards Card", type: "credit", ref: "**4321", opening: -45000, limit: 500000 },
+    { id: "a_cashback", name: "Cash Back Card", type: "credit", ref: "**6610", opening: 0, limit: 300000 },
     // Still open (it keeps its limit), just not used: archived, not closed.
     { id: "a_store-card", name: "Store Card", type: "credit", ref: "**8800", opening: 0, limit: 100000, archived: true },
     { id: "a_wallet", name: "Wallet", type: "cash", ref: "", opening: 6000 },
