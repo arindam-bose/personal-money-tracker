@@ -53,6 +53,9 @@ describe("the demo file", () => {
       const c = cats.find((x) => x.id === e.cat)!;
       return c.role === "income" && !countsInNetEarnings(c);
     }).map((e) => e.item)).toEqual(["Birthday gift from Grandma", "Sold the motorcycle"]);
+    // Every standard expense category is used, and more than one card pays for things (Credit card usage).
+    expect(f.categories.expense.filter((c) => c.id !== "ce_uncategorized" && !f.expenses.some((e) => e.cat === c.id)).map((c) => c.name)).toEqual([]);
+    expect(new Set(f.expenses.filter((e) => byId.get(e.account)!.type === "credit").map((e) => e.account))).toEqual(new Set(["a_card", "a_cashback"]));
     const roles = new Set(f.transfers.map((t) => f.categories.transfer.find((c) => c.id === t.cat)!.role));
     expect(roles).toEqual(new Set(["savings_in", "savings_out", "invest_retirement", "invest_taxable", "cash_withdrawal", "cc_payment", "loan_payment", "general"]));
   });
