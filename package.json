@@ -1,7 +1,7 @@
 {
   "name": "personal-money-tracker",
   "private": true,
-  "version": "8.0.2",
+  "version": "8.0.3",
   "released": "2026-11-24",
   "type": "module",
   "scripts": {

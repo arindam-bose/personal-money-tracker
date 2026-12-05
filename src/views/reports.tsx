@@ -625,7 +625,11 @@ function SubscriptionsCard({ ledger: l, months, tags, asOf, year }: { ledger: Le
       markLine: {
         silent: true, symbol: "none", animation: false,
         lineStyle: { color: token("--text"), type: "dashed", width: 1, opacity: 0.6 },
-        label: { position: "insideEndTop", color: token("--muted"), formatter: () => `Average ${formatCompact(average)}` },
+        label: {
+          position: "insideEndTop", color: token("--muted"),
+          formatter: () => `Average {v|${formatCompact(average)}}`,
+          rich: { v: { color: token("--muted"), fontWeight: "bold" } },
+        },
         data: [{ yAxis: average }],
       },
     }],
