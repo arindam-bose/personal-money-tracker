@@ -243,7 +243,7 @@ function AccountSelect(props: { accounts: Account[]; value: string; onChange: (i
     .filter(([, list]) => list.length);
   return (
     <SearchSelect value={props.value} onChange={props.onChange}
-      choices={groups.flatMap(([type, list]) => list.map((a) => ({ value: a.id, label: a.name, group: TYPE_LABEL[type] })))} />
+      choices={groups.flatMap(([type, list]) => list.map((a) => ({ value: a.id, label: a.name, note: a.ref.trim() || undefined, group: TYPE_LABEL[type] })))} />
   );
 }
 

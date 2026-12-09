@@ -12,12 +12,20 @@ export interface Choice {
   label: string;
   /** A heading the choice sits under, like an <optgroup>. Searching matches it too. */
   group?: string;
+  /** Shown small after the name, like an account's "**0883". Searching matches it too. */
+  note?: string;
 }
 
-/** The choices whose name or group holds the search text, ignoring case. */
+/** The choices whose name, group or note holds the search text, ignoring case. */
 export function matching(choices: Choice[], query: string): Choice[] {
   const q = query.trim().toLowerCase();
-  return q ? choices.filter((c) => c.label.toLowerCase().includes(q) || c.group?.toLowerCase().includes(q)) : choices;
+  const has = (text?: string) => !!text?.toLowerCase().includes(q);
+  return q ? choices.filter((c) => has(c.label) || has(c.group) || has(c.note)) : choices;
+}
+
+/** A choice's name, with its note after it in small type. */
+function ChoiceText({ c }: { c: Choice }) {
+  return <>{c.label}{c.note && <span class="choice-note">{c.note}</span>}</>;
 }
 
 export function SearchSelect(props: {
@@ -119,9 +127,9 @@ export function SearchSelect(props: {
   return (
     <div class="search-select" ref={root}>
       <button type="button" ref={button} class="search-select-button" aria-haspopup="listbox" aria-expanded={open.value}
-        aria-label={props["aria-label"]} title={props.title ?? current?.label}
+        aria-label={props["aria-label"]} title={props.title ?? (current && (current.note ? `${current.label} ${current.note}` : current.label))}
         onClick={() => (open.value ? close(true) : show())} onKeyDown={onButtonKey}>
-        <span class={current ? "" : "muted"}>{current?.label ?? props.placeholder ?? "Choose…"}</span>
+        {current ? <span><ChoiceText c={current} /></span> : <span class="muted">{props.placeholder ?? "Choose…"}</span>}
       </button>
       {open.value && (
         // Clicks in here mustn't reach a <label> around the dropdown: it would click the button again.
@@ -140,7 +148,7 @@ export function SearchSelect(props: {
                   <li id={`${id}-${i}`} data-i={i} role="option" aria-selected={c.value === props.value}
                     class={`${i === active.value ? "active" : ""} ${c.value === props.value ? "chosen" : ""}`}
                     onMouseMove={() => (active.value = i)} onClick={() => pick(c)}>
-                    {c.label}
+                    <ChoiceText c={c} />
                   </li>
                 </Fragment>
               );

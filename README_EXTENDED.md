@@ -403,7 +403,9 @@ Routing is by URL hash (`#/ledger`), which works on any static host.
   <kbd>D</kbd> duplicates (the ⧉ button at the end of each row does too).
 - Entry form: <kbd>Enter</kbd> saves from any field, dropdowns included;
   <kbd>Esc</kbd> closes. After adding, the form stays open with the same date and
-  accounts and the cursor back in Item, ready for the next entry.
+  accounts and the cursor back in Item, ready for the next entry. The account
+  dropdowns show each account's number (its **0883 or @handle) small after the
+  name, and searching them finds an account by it.
 - Tags box: <kbd>Enter</kbd> or <kbd>,</kbd> adds a tag (a new name creates it);
   <kbd>Backspace</kbd> in the empty box removes the last one.
 - Budget and Accounts cells: <kbd>Enter</kbd> saves (on Budget, then moves down

@@ -1369,6 +1369,14 @@ button.help-btn:focus-visible {
   transform: translateY(-70%) rotate(45deg);
 }
 
+/* An account's "**0883" after its name. */
+.choice-note {
+  margin-left: 6px;
+  font-size: 0.8em;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .search-select-button:hover {
   filter: none;
   border-color: var(--muted);
