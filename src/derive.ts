@@ -662,6 +662,20 @@ export function weeklyEarnings(ledger: Ledger, year: number): WeekEarn[] {
 }
 
 /**
+ * How a chart names each account: its name, and its number (its "**0883" or handle) to show small
+ * after it. A legend and its show/hide go by name, so accounts that share a name take their number
+ * into it, each keeping its own entry.
+ */
+export function chartNames(accounts: Account[]): Map<string, { name: string; ref: string }> {
+  const count = new Map<string, number>();
+  for (const a of accounts) count.set(a.name, (count.get(a.name) ?? 0) + 1);
+  return new Map(accounts.map((a) => {
+    const ref = a.ref.trim();
+    return [a.id, count.get(a.name)! > 1 && ref ? { name: `${a.name} ${ref}`, ref: "" } : { name: a.name, ref }];
+  }));
+}
+
+/**
  * What was spent on each credit card, in the order the cards are listed. Every card is
  * there, at 0 if unused, so a card keeps its place (and its colour) whatever the others do.
  */
@@ -954,6 +968,20 @@ function cadenceOf(dates: IsoDate[], name: string, asOf: IsoDate): { cadence: Ca
   const gap = Math.round(gaps.length % 2 ? gaps[Math.floor(mid)]! : (gaps[mid - 1]! + gaps[mid]!) / 2);
   const known = CADENCES.find((c) => gap >= c.min && gap <= c.max);
   return known ? { cadence: known.cadence, days: known.days } : { cadence: "irregular", days: Math.max(1, gap) };
+}
+
+/**
+ * The Subscriptions chart's monthly average: over the months shown (`perMonth`, from month `first`)
+ * up to the latest entry's (`asOf`), as the months after it would pull it down. Nor the latest month
+ * while nothing is paid in it yet and it's this month (`today`'s), still under way. A month that's
+ * over, in a past year or before this one, counts its nothing.
+ */
+export function subscriptionAverage(perMonth: Cents[], first: number, asOf: IsoDate, today: IsoDate): Cents {
+  const lastMonth = Math.min(first + perMonth.length - 1, Number(asOf.slice(5, 7)));
+  let shown = Math.max(1, lastMonth - first + 1);
+  if (shown > 1 && perMonth[shown - 1] === 0 && asOf.slice(0, 7) === today.slice(0, 7)) shown--;
+  const sofar = perMonth.slice(0, shown);
+  return Math.round(sofar.reduce((a, b) => a + b, 0) / sofar.length);
 }
 
 /**

@@ -933,6 +933,8 @@ tr.row-transfer td {
      as it must while its number stays whole. */
   table.entries .c-cat { max-width: 6.5em; }
   table.entries .acct-name { min-width: 0; }
+  /* A transfer has no numbers to make room for: its names keep a letter or so each. */
+  table.entries .acct-transfer .acct-name { min-width: 1.5em; }
   table.entries .c-person { grid-area: person; text-align: right; }
   table.entries .c-tags { display: none; }
 

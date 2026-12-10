@@ -6,7 +6,7 @@ import { useSignal, useSignalEffect } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import {
-  MONTH_SHORT, balanceSeries, cardSpending, earningsByMonth, hasLoanAccount, moneyFlow, monthlySummaries, ratio, shortDate, spendingByMonth, subscriptionTags, subscriptions, taggedWith, itemKey, ledgerOf, forMember, localToday, weeklyEarnings, weeklySpending,
+  MONTH_SHORT, balanceSeries, cardSpending, chartNames, earningsByMonth, hasLoanAccount, moneyFlow, monthlySummaries, ratio, shortDate, spendingByMonth, subscriptionAverage, subscriptionTags, subscriptions, taggedWith, itemKey, ledgerOf, forMember, localToday, weeklyEarnings, weeklySpending,
   type Cadence, type FlowGroup, type Ledger,
 } from "../derive";
 // Every amount on this page goes through these, so Hide the numbers covers them all.
@@ -473,14 +473,15 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
   // colours go by the named cards' order. Slices and rows run largest first.
   const cards = cardSpending(l);
   const biggest = new Set([...cards].filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent).slice(0, TOP_CARDS));
+  const names = chartNames(cards.map((c) => c.account));
   const named = cards.filter((c) => biggest.has(c)).map((c, i) => ({
-    id: c.account.id, name: c.account.name, ref: c.account.ref.trim(), spent: c.spent,
-    color: colors[cards.length <= TOP_CARDS ? cards.indexOf(c) : i]!,
+    id: c.account.id, ...names.get(c.account.id)!, spent: c.spent, color: colors[cards.length <= TOP_CARDS ? cards.indexOf(c) : i]!,
   }));
   const others = cards.filter((c) => !biggest.has(c)).reduce((a, c) => a + c.spent, 0);
   const slices = [...named, ...(others ? [{ id: "", name: "Other cards", ref: "", spent: others, color: token("--series-other") }] : [])]
     .filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent);
   const total = slices.reduce((a, c) => a + c.spent, 0);
+  const rich = slices.every((c) => !/[{}|]/.test(c.name + c.ref));
   const member = viewedMember()?.id ?? "";
 
   if (!total) {
@@ -511,13 +512,13 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
       // Every slice is named beside the ring: with up to ten cards, some colours are close.
       label: {
         show: true, color: token("--muted"), fontSize: 12,
-        // A card's number in smaller type after its name. Rich text treats {, } and | as markup: a
-        // name or number holding one is shown plain.
+        // A card's number in smaller type after its name. Rich text reads {, } and | as markup, so
+        // when a name or number holds one, there's no rich text and the numbers are plain.
         formatter: (p: { name: string; value: number; dataIndex: number }) => {
           const ref = slices[p.dataIndex]?.ref;
-          return ref && !/[{}|]/.test(p.name + ref) ? `${p.name} {ref|${ref}}  ${formatCompact(p.value)}` : `${p.name}  ${formatCompact(p.value)}`;
+          return `${p.name}${ref ? (rich ? ` {ref|${ref}}` : ` ${ref}`) : ""}  ${formatCompact(p.value)}`;
         },
-        rich: { ref: { fontSize: 10, color: token("--muted") } },
+        ...(rich ? { rich: { ref: { fontSize: 10, color: token("--muted") } } } : {}),
       },
       labelLine: { length: 10, length2: 12, lineStyle: { color: token("--chart-axis") } },
       avoidLabelOverlap: true,
@@ -603,13 +604,7 @@ function SubscriptionsCard({ ledger: l, months, tags, asOf, year }: { ledger: Le
   const yearly = priced.reduce((a, s) => a + s.yearlyCost!, 0);
   const labels = inRange(MONTH_SHORT, months);
   const perMonth = labels.map((_, i) => subs.reduce((a, s) => a + s.byMonth[months.first - 1 + i]!, 0));
-  // The monthly average counts only the months up to the latest entry: those still ahead would pull it
-  // down. Nor the latest one while nothing is paid in it yet, as it's still under way.
-  const lastMonth = Math.min(months.last, Number(asOf.slice(5, 7)));
-  let shown = Math.max(1, lastMonth - months.first + 1);
-  if (shown > 1 && perMonth[shown - 1] === 0) shown--;
-  const sofar = perMonth.slice(0, shown);
-  const average = Math.round(sofar.reduce((a, b) => a + b, 0) / sofar.length);
+  const average = subscriptionAverage(perMonth, months.first, asOf, localToday());
   const [, c2] = seriesColors();
   const member = viewedMember()?.id ?? "";
   // Exactly the entries the row counts: the same name (ignoring case and spacing) with a Subscription

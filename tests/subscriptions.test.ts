@@ -1,7 +1,7 @@
 // Subscriptions: expenses with the Subscription tag, grouped by name, with how often they're paid.
 
 import { describe, expect, it } from "vitest";
-import { itemKey, subscriptionTags, subscriptions, taggedWith } from "../src/derive";
+import { itemKey, subscriptionAverage, subscriptionTags, subscriptions, taggedWith } from "../src/derive";
 import type { Expense } from "../src/types";
 
 let n = 0;
@@ -115,5 +115,25 @@ describe("subscriptions", () => {
     // Gaps of 45 and 46 days: 45.5, monthly or every two months, not now and then.
     const list = [pay("2026-01-01", "Box", 100), pay("2026-02-15", "Box", 100), pay("2026-04-02", "Box", 100)];
     expect(subscriptions(list, "2026-04-10")[0]!.cadence).not.toBe("irregular");
+  });
+});
+
+describe("subscriptionAverage", () => {
+  const jan2nov = [...Array(11).fill(10000), 0]; // $100 a month, then nothing in December
+
+  it("counts a finished month with nothing paid, as in a past year", () => {
+    expect(subscriptionAverage(jan2nov, 1, "2025-12-31", "2026-12-09")).toBe(Math.round(110000 / 12));
+  });
+
+  it("counts it too when it's an earlier month of this year", () => {
+    expect(subscriptionAverage([10000, 10000, 0], 1, "2026-03-28", "2026-04-02")).toBe(Math.round(20000 / 3));
+  });
+
+  it("leaves out this month while nothing is paid in it yet", () => {
+    expect(subscriptionAverage(jan2nov, 1, "2026-12-02", "2026-12-09")).toBe(10000);
+  });
+
+  it("leaves out the months after the latest entry", () => {
+    expect(subscriptionAverage([10000, 20000, 0, 0], 1, "2026-02-20", "2026-02-21")).toBe(15000);
   });
 });

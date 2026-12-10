@@ -519,7 +519,7 @@ export function LedgerView() {
               </td>
               {/* The title shows the whole name when the column is too narrow for it. */}
               <td class="c-account" title={accountText(e)}>
-                <span class="acct-line">
+                <span class={e.kind === "transfer" ? "acct-line acct-transfer" : "acct-line"}>
                   {e.kind === "transfer"
                     ? <>{accountTag(e.entry.from, false)}<span class="acct-arrow">→</span>{accountTag(e.entry.to, false)}</>
                     : accountTag(e.entry.account, true)}
