@@ -47,6 +47,15 @@ describe("accounts", () => {
     expect(s.accounts).toHaveLength(setup.accounts.length);
   });
 
+  it("refuses a name another account has, even with a different number", () => {
+    expect(() => saveAccount(setup, { id: "", name: "Card", type: "credit", ref: "**4444", opening: 0, limit: 0 }))
+      .toThrow("There's already an account called “Card”.");
+    const savings = setup.accounts.find((a) => a.id === "a_savings")!;
+    expect(() => saveAccount(setup, { ...savings, name: " CHECKING " })).toThrow("There's already an account called “Checking”.");
+    // Its own name, saved again, is fine.
+    expect(saveAccount(setup, { ...savings, name: "savings" }).accounts.find((a) => a.id === "a_savings")!.name).toBe("savings");
+  });
+
   it("checks names, limits and amounts", () => {
     const base = { id: "", ref: "", opening: 0 } as const;
     expect(() => saveAccount(setup, { ...base, name: "checking", type: "checking" })).toThrow(SetupError);

@@ -4,7 +4,7 @@ import { matching } from "../src/views/search-select";
 describe("searching a dropdown", () => {
   const choices = [
     { value: "a_checking", label: "Everyday Checking", group: "Bank" },
-    { value: "a_card", label: "Rewards Card", group: "Credit cards" },
+    { value: "a_card", label: "Rewards Card", group: "Credit cards", note: "**0883" },
     { value: "a_store", label: "Store Card", group: "Credit cards" },
   ];
 
@@ -14,6 +14,10 @@ describe("searching a dropdown", () => {
 
   it("matches the group, so a type of account finds all of them", () => {
     expect(matching(choices, "credit").map((c) => c.value)).toEqual(["a_card", "a_store"]);
+  });
+
+  it("matches the note, so an account's last digits find it", () => {
+    expect(matching(choices, "0883").map((c) => c.value)).toEqual(["a_card"]);
   });
 
   it("lists everything for an empty search, and nothing when nothing matches", () => {

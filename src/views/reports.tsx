@@ -6,7 +6,7 @@ import { useSignal, useSignalEffect } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import {
-  MONTH_SHORT, balanceSeries, cardSpending, earningsByMonth, hasLoanAccount, moneyFlow, monthlySummaries, ratio, shortDate, spendingByMonth, subscriptionTags, subscriptions, taggedWith, itemKey, ledgerOf, forMember, localToday, weeklyEarnings, weeklySpending,
+  MONTH_SHORT, balanceSeries, cardSpending, earningsByMonth, hasLoanAccount, moneyFlow, monthlySummaries, ratio, shortDate, spendingByMonth, subscriptionAverage, subscriptionTags, subscriptions, taggedWith, itemKey, ledgerOf, forMember, localToday, weeklyEarnings, weeklySpending,
   type Cadence, type FlowGroup, type Ledger,
 } from "../derive";
 // Every amount on this page goes through these, so Hide the numbers covers them all.
@@ -474,12 +474,14 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
   const cards = cardSpending(l);
   const biggest = new Set([...cards].filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent).slice(0, TOP_CARDS));
   const named = cards.filter((c) => biggest.has(c)).map((c, i) => ({
-    id: c.account.id, name: c.account.name, spent: c.spent, color: colors[cards.length <= TOP_CARDS ? cards.indexOf(c) : i]!,
+    id: c.account.id, name: c.account.name, ref: c.account.ref.trim(), spent: c.spent,
+    color: colors[cards.length <= TOP_CARDS ? cards.indexOf(c) : i]!,
   }));
   const others = cards.filter((c) => !biggest.has(c)).reduce((a, c) => a + c.spent, 0);
-  const slices = [...named, ...(others ? [{ id: "", name: "Other cards", spent: others, color: token("--series-other") }] : [])]
+  const slices = [...named, ...(others ? [{ id: "", name: "Other cards", ref: "", spent: others, color: token("--series-other") }] : [])]
     .filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent);
   const total = slices.reduce((a, c) => a + c.spent, 0);
+  const rich = slices.every((c) => !/[{}|]/.test(c.name + c.ref));
   const member = viewedMember()?.id ?? "";
 
   if (!total) {
@@ -493,8 +495,11 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
     ...baseOption(),
     tooltip: {
       ...(baseOption().tooltip as object), trigger: "item",
-      formatter: (p: { color: string; name: string; value: number }) =>
-        `${tooltipDot(p.color, false)}${escapeHtml(p.name)}<br><b>${formatCents(p.value)}</b> · ${formatPercent(p.value / total)}`,
+      formatter: (p: { color: string; name: string; value: number; dataIndex: number }) => {
+        const ref = slices[p.dataIndex]?.ref;
+        return `${tooltipDot(p.color, false)}${escapeHtml(p.name)}${ref ? ` <span class="choice-note">${escapeHtml(ref)}</span>` : ""}`
+          + `<br><b>${formatCents(p.value)}</b> · ${formatPercent(p.value / total)}`;
+      },
     },
     legend: { ...(baseOption().legend as object), top: undefined, bottom: 0, left: "center" },
     // The total in the middle of the ring.
@@ -507,12 +512,18 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
       // Every slice is named beside the ring: with up to ten cards, some colours are close.
       label: {
         show: true, color: token("--muted"), fontSize: 12,
-        formatter: (p: { name: string; value: number }) => `${p.name}  ${formatCompact(p.value)}`,
+        // A card's number in smaller type after its name. Rich text reads {, } and | as markup, so
+        // when a name or number holds one, there's no rich text and the numbers are plain.
+        formatter: (p: { name: string; value: number; dataIndex: number }) => {
+          const ref = slices[p.dataIndex]?.ref;
+          return `${p.name}${ref ? (rich ? ` {ref|${ref}}` : ` ${ref}`) : ""}  ${formatCompact(p.value)}`;
+        },
+        ...(rich ? { rich: { ref: { fontSize: 10, color: token("--muted") } } } : {}),
       },
       labelLine: { length: 10, length2: 12, lineStyle: { color: token("--chart-axis") } },
       avoidLabelOverlap: true,
       itemStyle: { borderColor: surface, borderWidth: 2 }, emphasis: { scale: true, scaleSize: 4 },
-      data: slices.map((c) => ({ name: c.name, value: c.spent, itemStyle: { color: c.color } })),
+      data: slices.map((c) => ({ name: c.name, note: c.ref || undefined, value: c.spent, itemStyle: { color: c.color } })),
     }],
   };
   return (
@@ -523,7 +534,7 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
           if (id) showInLedger({ account: id, kind: "expense", member });
         }} />
       <TableView head={["Card", "Spent", "Share"]}
-        rows={slices.map((c) => [c.name, formatCents(c.spent), formatPercent(c.spent / total)])}
+        rows={slices.map((c) => [c.ref ? `${c.name} ${c.ref}` : c.name, formatCents(c.spent), formatPercent(c.spent / total)])}
         foot={["Total", formatCents(total), formatPercent(1)]} />
     </Card>
   );
@@ -593,13 +604,7 @@ function SubscriptionsCard({ ledger: l, months, tags, asOf, year }: { ledger: Le
   const yearly = priced.reduce((a, s) => a + s.yearlyCost!, 0);
   const labels = inRange(MONTH_SHORT, months);
   const perMonth = labels.map((_, i) => subs.reduce((a, s) => a + s.byMonth[months.first - 1 + i]!, 0));
-  // The monthly average counts only the months up to the latest entry: those still ahead would pull it
-  // down. Nor the latest one while nothing is paid in it yet, as it's still under way.
-  const lastMonth = Math.min(months.last, Number(asOf.slice(5, 7)));
-  let shown = Math.max(1, lastMonth - months.first + 1);
-  if (shown > 1 && perMonth[shown - 1] === 0) shown--;
-  const sofar = perMonth.slice(0, shown);
-  const average = Math.round(sofar.reduce((a, b) => a + b, 0) / sofar.length);
+  const average = subscriptionAverage(perMonth, months.first, asOf, localToday());
   const [, c2] = seriesColors();
   const member = viewedMember()?.id ?? "";
   // Exactly the entries the row counts: the same name (ignoring case and spacing) with a Subscription
@@ -788,15 +793,16 @@ function BalancesCard({ ledger: l, year, start, lastDate }: { ledger: Ledger; ye
   // Once an investment account has a balance update, what it's worth gets a line; contributions go dashed beside it.
   const hasWorth = l.accounts.some((a) => a.type === "investment" && a.valuations?.length);
   const hasAssets = l.accounts.some((a) => a.type === "asset" && a.valuations?.length);
+  // In the legend's (and table's) order: what you have, then what you put away, then what you owe.
   const lines = [
-    { key: "availableCash", name: "Available cash", color: c1 },
-    { key: "cardDebt", name: "Card debt", color: c2 },
-    ...(hasLoans ? [{ key: "loanDebt", name: "Loans owed", color: c6 }] as const : []),
     { key: "netWorth", name: "Net worth", color: c5 },
+    { key: "availableCash", name: "Available cash", color: c1 },
     ...(hasWorth ? [{ key: "investmentsWorth", name: "Investments worth", color: c4 }] as const : []),
-    { key: "invested", name: "Invested this year", color: c4, dashed: hasWorth },
     ...(hasAssets ? [{ key: "assetsWorth", name: "Assets worth", color: token("--series-other") }] as const : []),
     { key: "saved", name: "Saved this year", color: c3 },
+    { key: "invested", name: "Invested this year", color: c4, dashed: hasWorth },
+    { key: "cardDebt", name: "Card debt", color: c2 },
+    ...(hasLoans ? [{ key: "loanDebt", name: "Loans owed", color: c6 }] as const : []),
   ] as const;
   const label = (d: string) => (d === opening ? "Start" : shortDate(d));
   // The end labels take 200px: on a phone the lines get that room instead, and the legend
@@ -824,7 +830,7 @@ function BalancesCard({ ledger: l, year, start, lastDate }: { ledger: Ledger; ye
   return (
     <Card title="Balances over time" action={hasLoans && <IncludeLoans />}
       subtitle={`At the end of each week. Net worth is available cash minus card debt${hasLoans ? (withoutLoans ? ", with loans left out" : " and what loans still owe") : ""}${hasWorth || hasAssets ? `, plus ${hasWorth && hasAssets ? "investments and assets" : hasWorth ? "investments" : "assets"} at what you last updated them to` : ""}. ${hasWorth ? "Invested this year is what you put in." : "Investments count what you put in this year, not market value."} Saved is what went into savings minus what came out.`}>
-      <Chart option={option} height={320} label={`Available cash, card debt, ${hasLoans ? "loans owed, " : ""}net worth, ${hasWorth ? "investments worth, " : ""}investments, ${hasAssets ? "assets worth, " : ""}and savings over the year`} />
+      <Chart option={option} height={320} label={`Net worth, available cash, ${hasWorth ? "investments worth, " : ""}${hasAssets ? "assets worth, " : ""}savings, investments, card debt${hasLoans ? " and loans owed" : ""} over the year`} />
       <TableView head={["Date", ...lines.map((x) => x.name)]}
         rows={series.map((p) => [label(p.date), ...lines.map((x) => formatCents(p[x.key]))])} />
     </Card>

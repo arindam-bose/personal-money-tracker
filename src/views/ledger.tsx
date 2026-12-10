@@ -40,6 +40,9 @@ export interface Filters {
   itemTags: string;
 }
 
+/** The filters that, while searching, offer only what the entries found have. */
+type Faceted = "kind" | "account" | "cat" | "tag" | "member";
+
 const NO_FILTERS: Filters = { month: "", from: "", to: "", kind: "", account: "", cat: "", tag: "", member: "", q: "", item: "", itemTags: "" };
 const FILTERS_KEY = "ledger-filters";
 const SORT_KEY = "ledger-sort";
@@ -214,6 +217,27 @@ export function LedgerView() {
     const out = allEntries().filter((e) => matches(e, f, window, amount, defaultMember));
     return oldestFirst.value ? out.reverse() : out;
   });
+  /**
+   * While searching, what each filter can offer: the kinds, accounts, categories, tags and people of
+   * the entries found. Each ignores its own choice, so picking a category still leaves the others to
+   * switch to. Null without a search, when every filter offers everything.
+   */
+  const present = useComputed(() => {
+    const f = live.value;
+    if (!f.q) return null;
+    const window = dateWindow(f, localToday());
+    const amount = amountPrefix(f.q);
+    const defaultMember = membersOf(current.value?.setup ?? {})[0]!.id;
+    const all = allEntries();
+    const without = (key: Faceted) => all.filter((e) => matches(e, { ...f, [key]: "" }, window, amount, defaultMember));
+    return {
+      kind: new Set<string>(without("kind").map((e) => e.kind)),
+      account: new Set(without("account").flatMap((e) => (e.kind === "transfer" ? [e.entry.from, e.entry.to] : [e.entry.account]))),
+      cat: new Set(without("cat").map((e) => e.entry.cat)),
+      tag: new Set(without("tag").flatMap((e) => (e.kind === "expense" ? e.entry.tags : []))),
+      member: new Set(without("member").map((e) => e.entry.member ?? defaultMember)),
+    };
+  });
   const totals = useComputed(() => {
     const t = { expense: 0, earning: 0, transfer: 0 };
     for (const e of rows.value) t[e.kind] += e.entry.amount;
@@ -303,12 +327,31 @@ export function LedgerView() {
   }
 
   const { setup } = data;
-  const accountName = new Map(setup.accounts.map((a) => [a.id, a.name]));
-  /** The account, or "From → To" for a transfer. */
+  const accountById = new Map(setup.accounts.map((a) => [a.id, a]));
+  /** An account's name, with its number (its "**0883" or handle) after it when it has one. */
+  const accountWithRef = (id: string) => {
+    const a = accountById.get(id);
+    return a ? (a.ref.trim() ? `${a.name} ${a.ref.trim()}` : a.name) : "?";
+  };
+  const accountName = (id: string) => accountById.get(id)?.name ?? "?";
+  /** The cell's title: the account with its number, or "From → To" for a transfer, names only. */
   const accountText = (e: AnyEntry) =>
-    e.kind === "transfer"
-      ? `${accountName.get(e.entry.from) ?? "?"} → ${accountName.get(e.entry.to) ?? "?"}`
-      : accountName.get(e.entry.account) ?? "?";
+    e.kind === "transfer" ? `${accountName(e.entry.from)} → ${accountName(e.entry.to)}` : accountWithRef(e.entry.account);
+  /**
+   * One account in the Account column: the name gives way when the column is narrow, and the
+   * number after it, if shown, stays whole. A transfer shows names only, to keep the column short.
+   */
+  const accountTag = (id: string, withRef: boolean) => {
+    const a = accountById.get(id);
+    const ref = withRef && a?.ref.trim();
+    // Not wrapped: the name and number sit straight on the cell's line, so only names can shrink.
+    return (
+      <>
+        <span class="acct-name">{a?.name ?? "?"}</span>
+        {ref && <span class="choice-note">{ref}</span>}
+      </>
+    );
+  };
   const catName = new Map(
     [...setup.categories.expense, ...setup.categories.earning, ...setup.categories.transfer].map((c) => [c.id, c.name]),
   );
@@ -318,6 +361,8 @@ export function LedgerView() {
   const household = members.length > 1;
   const memberName = (id: string | undefined) => members.find((m) => m.id === (id ?? members[0]!.id))?.name ?? "?";
   const f = live.value;
+  /** Whether a filter offers this choice: all of them without a search, and always the one chosen. */
+  const offers = (key: Faceted, id: string) => !present.value || present.value[key].has(id) || f[key] === id;
   // Built on the live filters, so changing any filter also drops values that no longer apply.
   const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => (filters.value = { ...live.value, [key]: value });
   const filtered = Object.entries(f).some(([k, v]) => v !== NO_FILTERS[k as keyof Filters]);
@@ -398,22 +443,22 @@ export function LedgerView() {
           </>
         )}
         <SearchSelect value={f.kind} aria-label="Kind" onChange={(v) => setFilter("kind", v as Filters["kind"])}
-          choices={[{ value: "", label: "All kinds" }, { value: "earning", label: "Earnings" }, { value: "expense", label: "Expenses" }, { value: "transfer", label: "Transfers" }]} />
+          choices={[{ value: "", label: "All kinds" }, ...[{ value: "earning", label: "Earnings" }, { value: "expense", label: "Expenses" }, { value: "transfer", label: "Transfers" }].filter((k) => offers("kind", k.value))]} />
         {/* Assets never have entries, so they'd always filter to nothing. */}
         <SearchSelect value={f.account} aria-label="Account" onChange={(v) => setFilter("account", v)}
-          choices={[{ value: "", label: "All accounts" }, ...setup.accounts.filter((a) => a.type !== "asset").map((a) => ({ value: a.id, label: a.name }))]} />
+          choices={[{ value: "", label: "All accounts" }, ...setup.accounts.filter((a) => a.type !== "asset" && offers("account", a.id)).map((a) => ({ value: a.id, label: a.name }))]} />
         <SearchSelect value={f.cat} aria-label="Category" onChange={(v) => setFilter("cat", v)}
           choices={[
             { value: "", label: "All categories" },
-            ...setup.categories.earning.map((c) => ({ value: c.id, label: c.name, group: "Earnings" })),
-            ...setup.categories.expense.map((c) => ({ value: c.id, label: c.name, group: "Expenses" })),
-            ...setup.categories.transfer.map((c) => ({ value: c.id, label: c.name, group: "Transfers" })),
+            ...setup.categories.earning.filter((c) => offers("cat", c.id)).map((c) => ({ value: c.id, label: c.name, group: "Earnings" })),
+            ...setup.categories.expense.filter((c) => offers("cat", c.id)).map((c) => ({ value: c.id, label: c.name, group: "Expenses" })),
+            ...setup.categories.transfer.filter((c) => offers("cat", c.id)).map((c) => ({ value: c.id, label: c.name, group: "Transfers" })),
           ]} />
         <SearchSelect value={f.tag} aria-label="Tag" onChange={(v) => setFilter("tag", v)}
-          choices={[{ value: "", label: "All tags" }, ...setup.tags.map((t) => ({ value: t.id, label: t.name }))]} />
+          choices={[{ value: "", label: "All tags" }, ...setup.tags.filter((t) => offers("tag", t.id)).map((t) => ({ value: t.id, label: t.name }))]} />
         {household && (
           <SearchSelect value={f.member} aria-label="Person" onChange={(v) => setFilter("member", v)}
-            choices={[{ value: "", label: "All people" }, ...members.map((m) => ({ value: m.id, label: m.name }))]} />
+            choices={[{ value: "", label: "All people" }, ...members.filter((m) => offers("member", m.id)).map((m) => ({ value: m.id, label: m.name }))]} />
         )}
         <select value={oldestFirst.value ? "oldest" : "newest"} aria-label="Sort"
           onChange={(e) => (oldestFirst.value = e.currentTarget.value === "oldest")}>
@@ -473,7 +518,13 @@ export function LedgerView() {
                 {catName.get(e.entry.cat) ?? "?"}
               </td>
               {/* The title shows the whole name when the column is too narrow for it. */}
-              <td class="c-account" title={accountText(e)}>{accountText(e)}</td>
+              <td class="c-account" title={accountText(e)}>
+                <span class={e.kind === "transfer" ? "acct-line acct-transfer" : "acct-line"}>
+                  {e.kind === "transfer"
+                    ? <>{accountTag(e.entry.from, false)}<span class="acct-arrow">→</span>{accountTag(e.entry.to, false)}</>
+                    : accountTag(e.entry.account, true)}
+                </span>
+              </td>
               {household && <td class="c-person">{memberName(e.entry.member)}</td>}
               <td class="c-tags">
                 {e.kind === "expense" && e.entry.tags.map((t) => <span class="chip">{tagName.get(t) ?? t}</span>)}

@@ -154,7 +154,9 @@ know what each one means:
 | Transfer | `cc_payment`, `savings_in`, `savings_out`, `invest_retirement`, `invest_taxable`, `cash_withdrawal`, `loan_payment`, `general` |
 
 Earning and transfer categories must have a role; the validator refuses a file
-without one. Earning categories with a `paycheck` or `income` role may also carry
+without one. It also refuses two accounts with one name (ignoring case and spaces
+around it), as adding or renaming one does: an account's number is optional, so it
+can't be what tells two apart. Earning categories with a `paycheck` or `income` role may also carry
 `net: false` to leave them out of **net earnings** (for one-offs such as an
 insurance payout). Left out, they count.
 
@@ -403,7 +405,11 @@ Routing is by URL hash (`#/ledger`), which works on any static host.
   <kbd>D</kbd> duplicates (the ⧉ button at the end of each row does too).
 - Entry form: <kbd>Enter</kbd> saves from any field, dropdowns included;
   <kbd>Esc</kbd> closes. After adding, the form stays open with the same date and
-  accounts and the cursor back in Item, ready for the next entry.
+  accounts and the cursor back in Item, ready for the next entry. The account
+  dropdowns show each account's number (its **0883 or @handle) small after the
+  name, and searching them finds an account by it. The Ledger's Account column
+  shows them too, except on a transfer, which shows the two names only, and so do
+  the Dashboard's Accounts list and the Credit card usage report.
 - Tags box: <kbd>Enter</kbd> or <kbd>,</kbd> adds a tag (a new name creates it);
   <kbd>Backspace</kbd> in the empty box removes the last one.
 - Budget and Accounts cells: <kbd>Enter</kbd> saves (on Budget, then moves down

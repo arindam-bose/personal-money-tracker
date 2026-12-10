@@ -957,6 +957,20 @@ function cadenceOf(dates: IsoDate[], name: string, asOf: IsoDate): { cadence: Ca
 }
 
 /**
+ * The Subscriptions chart's monthly average: over the months shown (`perMonth`, from month `first`)
+ * up to the latest entry's (`asOf`), as the months after it would pull it down. Nor the latest month
+ * while nothing is paid in it yet and it's this month (`today`'s), still under way. A month that's
+ * over, in a past year or before this one, counts its nothing.
+ */
+export function subscriptionAverage(perMonth: Cents[], first: number, asOf: IsoDate, today: IsoDate): Cents {
+  const lastMonth = Math.min(first + perMonth.length - 1, Number(asOf.slice(5, 7)));
+  let shown = Math.max(1, lastMonth - first + 1);
+  if (shown > 1 && perMonth[shown - 1] === 0 && asOf.slice(0, 7) === today.slice(0, 7)) shown--;
+  const sofar = perMonth.slice(0, shown);
+  return Math.round(sofar.reduce((a, b) => a + b, 0) / sofar.length);
+}
+
+/**
  * One row per subscription, from expenses already picked out as subscriptions (taggedWith):
  * `expenses` from this year, `earlier` from last year. Entries are the same subscription when
  * their names match (itemKey); several on one day are timed and priced as one. Last year's

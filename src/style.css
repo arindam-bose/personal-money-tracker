@@ -784,6 +784,29 @@ table.entries tbody tr:hover {
 .c-cat { width: 13%; }
 .c-account { width: 21%; }
 .c-tags { width: 7%; }
+
+/* The Account column: a name shrinks to an ellipsis; its number and a transfer's arrow never do. */
+.acct-line {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.acct-name {
+  /* Enough for a few letters: a long transfer shortens both names, but never to nothing. */
+  min-width: 3.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acct-line .choice-note,
+.acct-arrow {
+  flex: none;
+}
+.acct-line .choice-note {
+  margin-left: 4px;
+}
+.acct-arrow {
+  margin: 0 5px;
+}
 .c-person { width: 6%; }
 .c-amount { width: 120px; }
 .c-act { width: 36px; padding-left: 6px !important; padding-right: 0 !important; }
@@ -906,6 +929,12 @@ tr.row-transfer td {
   table.entries .c-date { grid-area: date; }
   table.entries .c-cat { grid-area: cat; }
   table.entries .c-account { grid-area: account; }
+  /* Room for the account's number: the category stops at a few words, and a name shrinks as far
+     as it must while its number stays whole. */
+  table.entries .c-cat { max-width: 6.5em; }
+  table.entries .acct-name { min-width: 0; }
+  /* A transfer has no numbers to make room for: its names keep a letter or so each. */
+  table.entries .acct-transfer .acct-name { min-width: 1.5em; }
   table.entries .c-person { grid-area: person; text-align: right; }
   table.entries .c-tags { display: none; }
 
@@ -1367,6 +1396,15 @@ button.help-btn:focus-visible {
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: translateY(-70%) rotate(45deg);
+}
+
+/* An account's "**0883" after its name. */
+.choice-note {
+  margin-left: 6px;
+  white-space: nowrap;
+  font-size: 0.8em;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .search-select-button:hover {
