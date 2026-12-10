@@ -298,7 +298,9 @@ function AccountsTable(props: { overview: ReturnType<typeof accountsOverview>; a
   // Not net worth: it's the bottom line, and stays plain. Card debt and loans owed go below zero when
   // overpaid, so they're red only above it.
   const tone = (good: boolean) => `num ${good ? "pos" : "neg"}`;
-  const name = (a: Account) => <button type="button" class="acct-link" onClick={() => props.onPick(a.id)}>{a.name}</button>;
+  // The account's number (its "**0883" or handle) follows the name in small type, outside the link.
+  const ref = (a: Account) => a.ref.trim() && <span class="choice-note">{a.ref.trim()}</span>;
+  const name = (a: Account) => <><button type="button" class="acct-link" onClick={() => props.onPick(a.id)}>{a.name}</button>{ref(a)}</>;
   const bal = (a: Account) => o.balances.get(a.id) ?? 0;
   // Archived accounts show while they hold money or a value; closed ones only before the day they closed.
   const live = props.accounts.filter((a) => !o.closed.has(a.id) && (!a.archived || bal(a) !== 0 || o.valuations.has(a.id)));
@@ -388,7 +390,7 @@ function AccountsTable(props: { overview: ReturnType<typeof accountsOverview>; a
           const v = o.valuations.get(a.id);
           return (
             <tr>
-              <td>{a.name}</td>
+              <td>{a.name}{ref(a)}</td>
               <td class={tone(true)}>
                 {v ? formatCents(v.amount) : <span class="muted">No value yet</span>}
                 {v && <div class="tile-detail">on {shortDate(v.date)}</div>}
