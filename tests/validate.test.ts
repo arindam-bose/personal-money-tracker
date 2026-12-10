@@ -83,6 +83,10 @@ describe("validateYearFile", () => {
     expect(errorsAfter((f) => (f.expenses[1].id = "e0001"))).toEqual(['Expense id "e0001" is used twice.']);
   });
 
+  it("catches two accounts with one name, whatever their numbers, case or spaces", () => {
+    expect(errorsAfter((f) => (f.accounts[1].name = " checking "))).toEqual(['Accounts "a_checking" and "a_savings" are both called "checking".']);
+  });
+
   it("still imports a file from when there were people, without them", () => {
     const old = sample() as unknown as Record<string, any>;
     old.people = [{ id: "p_sam", name: "Sam" }];

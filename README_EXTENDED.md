@@ -154,7 +154,9 @@ know what each one means:
 | Transfer | `cc_payment`, `savings_in`, `savings_out`, `invest_retirement`, `invest_taxable`, `cash_withdrawal`, `loan_payment`, `general` |
 
 Earning and transfer categories must have a role; the validator refuses a file
-without one. Earning categories with a `paycheck` or `income` role may also carry
+without one. It also refuses two accounts with one name (ignoring case and spaces
+around it), as adding or renaming one does: an account's number is optional, so it
+can't be what tells two apart. Earning categories with a `paycheck` or `income` role may also carry
 `net: false` to leave them out of **net earnings** (for one-offs such as an
 insurance payout). Left out, they count.
 

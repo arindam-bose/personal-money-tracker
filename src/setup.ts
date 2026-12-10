@@ -77,9 +77,9 @@ function cleanName(name: string, what: string): string {
 }
 
 function assertUniqueName(list: { id: string; name: string }[], name: string, id: string | undefined, what: string) {
-  if (list.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) {
-    throw new SetupError(`There's already ${/^[aeiou]/i.test(what) ? "an" : "a"} ${what} called “${name}”.`);
-  }
+  // Named as it's written there: "rewards card" clashes with "Rewards Card".
+  const other = list.find((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase());
+  if (other) throw new SetupError(`There's already ${/^[aeiou]/i.test(what) ? "an" : "a"} ${what} called “${other.name}”.`);
 }
 
 /** Replace the item with the same id, or add it at the end. */

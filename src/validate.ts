@@ -180,6 +180,16 @@ export function validateYearFile(raw: unknown): ValidationResult {
   const tagIds = ids(data.tags as unknown[], "Tag", true);
   const memberIds = ids((data.members ?? []) as unknown[], "Member", true);
 
+  // Account names are unique, ignoring case and spaces around them, as when adding one: the
+  // number after a name is optional, so it can't be what tells two accounts apart.
+  const byName = new Map<string, string>();
+  for (const a of accounts.filter(isObj)) {
+    if (typeof a.name !== "string" || !a.name.trim()) continue;
+    const key = a.name.trim().toLowerCase(), first = byName.get(key);
+    if (first !== undefined) err(`Accounts "${first}" and "${String(a.id)}" are both called "${a.name.trim()}".`);
+    else byName.set(key, String(a.id));
+  }
+
   for (const a of accounts.filter(isObj)) {
     if (!ACCOUNT_TYPES.includes(a.type as AccountType)) err(`Account "${a.id}" has unknown type "${String(a.type)}".`);
     if (typeof a.ref !== "string") err(`Account "${a.id}" has no ref.`);
