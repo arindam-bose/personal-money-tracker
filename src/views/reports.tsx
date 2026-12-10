@@ -798,15 +798,16 @@ function BalancesCard({ ledger: l, year, start, lastDate }: { ledger: Ledger; ye
   // Once an investment account has a balance update, what it's worth gets a line; contributions go dashed beside it.
   const hasWorth = l.accounts.some((a) => a.type === "investment" && a.valuations?.length);
   const hasAssets = l.accounts.some((a) => a.type === "asset" && a.valuations?.length);
+  // In the legend's (and table's) order: what you have, then what you put away, then what you owe.
   const lines = [
-    { key: "availableCash", name: "Available cash", color: c1 },
-    { key: "cardDebt", name: "Card debt", color: c2 },
-    ...(hasLoans ? [{ key: "loanDebt", name: "Loans owed", color: c6 }] as const : []),
     { key: "netWorth", name: "Net worth", color: c5 },
+    { key: "availableCash", name: "Available cash", color: c1 },
     ...(hasWorth ? [{ key: "investmentsWorth", name: "Investments worth", color: c4 }] as const : []),
-    { key: "invested", name: "Invested this year", color: c4, dashed: hasWorth },
     ...(hasAssets ? [{ key: "assetsWorth", name: "Assets worth", color: token("--series-other") }] as const : []),
     { key: "saved", name: "Saved this year", color: c3 },
+    { key: "invested", name: "Invested this year", color: c4, dashed: hasWorth },
+    { key: "cardDebt", name: "Card debt", color: c2 },
+    ...(hasLoans ? [{ key: "loanDebt", name: "Loans owed", color: c6 }] as const : []),
   ] as const;
   const label = (d: string) => (d === opening ? "Start" : shortDate(d));
   // The end labels take 200px: on a phone the lines get that room instead, and the legend
@@ -834,7 +835,7 @@ function BalancesCard({ ledger: l, year, start, lastDate }: { ledger: Ledger; ye
   return (
     <Card title="Balances over time" action={hasLoans && <IncludeLoans />}
       subtitle={`At the end of each week. Net worth is available cash minus card debt${hasLoans ? (withoutLoans ? ", with loans left out" : " and what loans still owe") : ""}${hasWorth || hasAssets ? `, plus ${hasWorth && hasAssets ? "investments and assets" : hasWorth ? "investments" : "assets"} at what you last updated them to` : ""}. ${hasWorth ? "Invested this year is what you put in." : "Investments count what you put in this year, not market value."} Saved is what went into savings minus what came out.`}>
-      <Chart option={option} height={320} label={`Available cash, card debt, ${hasLoans ? "loans owed, " : ""}net worth, ${hasWorth ? "investments worth, " : ""}investments, ${hasAssets ? "assets worth, " : ""}and savings over the year`} />
+      <Chart option={option} height={320} label={`Net worth, available cash, ${hasWorth ? "investments worth, " : ""}${hasAssets ? "assets worth, " : ""}savings, investments, card debt${hasLoans ? " and loans owed" : ""} over the year`} />
       <TableView head={["Date", ...lines.map((x) => x.name)]}
         rows={series.map((p) => [label(p.date), ...lines.map((x) => formatCents(p[x.key]))])} />
     </Card>
