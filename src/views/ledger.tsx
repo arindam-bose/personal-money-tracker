@@ -327,12 +327,29 @@ export function LedgerView() {
   }
 
   const { setup } = data;
-  const accountName = new Map(setup.accounts.map((a) => [a.id, a.name]));
-  /** The account, or "From → To" for a transfer. */
+  const accountById = new Map(setup.accounts.map((a) => [a.id, a]));
+  /** An account's name, with its number (its "**0883" or handle) after it when it has one. */
+  const accountWithRef = (id: string) => {
+    const a = accountById.get(id);
+    return a ? (a.ref.trim() ? `${a.name} ${a.ref.trim()}` : a.name) : "?";
+  };
+  /** The account, or "From → To" for a transfer, numbers included: the cell's title. */
   const accountText = (e: AnyEntry) =>
-    e.kind === "transfer"
-      ? `${accountName.get(e.entry.from) ?? "?"} → ${accountName.get(e.entry.to) ?? "?"}`
-      : accountName.get(e.entry.account) ?? "?";
+    e.kind === "transfer" ? `${accountWithRef(e.entry.from)} → ${accountWithRef(e.entry.to)}` : accountWithRef(e.entry.account);
+  /**
+   * One account in the Account column: the name gives way when the column is narrow, and the
+   * number after it stays whole, so a transfer still shows both numbers.
+   */
+  const accountTag = (id: string) => {
+    const a = accountById.get(id);
+    const ref = a?.ref.trim();
+    return (
+      <span class="acct">
+        <span class="acct-name">{a?.name ?? "?"}</span>
+        {ref && <span class="choice-note">{ref}</span>}
+      </span>
+    );
+  };
   const catName = new Map(
     [...setup.categories.expense, ...setup.categories.earning, ...setup.categories.transfer].map((c) => [c.id, c.name]),
   );
@@ -499,7 +516,13 @@ export function LedgerView() {
                 {catName.get(e.entry.cat) ?? "?"}
               </td>
               {/* The title shows the whole name when the column is too narrow for it. */}
-              <td class="c-account" title={accountText(e)}>{accountText(e)}</td>
+              <td class="c-account" title={accountText(e)}>
+                <span class="acct-line">
+                  {e.kind === "transfer"
+                    ? <>{accountTag(e.entry.from)}<span class="acct-arrow">→</span>{accountTag(e.entry.to)}</>
+                    : accountTag(e.entry.account)}
+                </span>
+              </td>
               {household && <td class="c-person">{memberName(e.entry.member)}</td>}
               <td class="c-tags">
                 {e.kind === "expense" && e.entry.tags.map((t) => <span class="chip">{tagName.get(t) ?? t}</span>)}

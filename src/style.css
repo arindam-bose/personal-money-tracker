@@ -784,6 +784,35 @@ table.entries tbody tr:hover {
 .c-cat { width: 13%; }
 .c-account { width: 21%; }
 .c-tags { width: 7%; }
+
+/* The Account column: each name shrinks to an ellipsis on its own; numbers and the arrow never do. */
+.acct-line {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.acct {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.acct-name {
+  /* Enough for a few letters: a long transfer shortens both names, but never to nothing. */
+  min-width: 3.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acct .choice-note,
+.acct-arrow {
+  flex: none;
+}
+.acct .choice-note {
+  margin-left: 4px;
+}
+.acct-arrow {
+  margin: 0 5px;
+}
 .c-person { width: 6%; }
 .c-amount { width: 120px; }
 .c-act { width: 36px; padding-left: 6px !important; padding-right: 0 !important; }
@@ -906,6 +935,8 @@ tr.row-transfer td {
   table.entries .c-date { grid-area: date; }
   table.entries .c-cat { grid-area: cat; }
   table.entries .c-account { grid-area: account; }
+  /* No room for account numbers on a phone's second line: names only, as before. */
+  table.entries .c-account .choice-note { display: none; }
   table.entries .c-person { grid-area: person; text-align: right; }
   table.entries .c-tags { display: none; }
 

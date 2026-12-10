@@ -1,6 +1,6 @@
 # Money Tracker
 
-**Version 8.0.7** ·
+**Version 8.0.8** ·
 [Use it online](https://arindambose.com/personal-money-tracker/)
 
 Keep track of what you earn, spend, save and invest, one year at a time.
