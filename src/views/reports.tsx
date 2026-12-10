@@ -474,10 +474,11 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
   const cards = cardSpending(l);
   const biggest = new Set([...cards].filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent).slice(0, TOP_CARDS));
   const named = cards.filter((c) => biggest.has(c)).map((c, i) => ({
-    id: c.account.id, name: c.account.name, spent: c.spent, color: colors[cards.length <= TOP_CARDS ? cards.indexOf(c) : i]!,
+    id: c.account.id, name: c.account.name, ref: c.account.ref.trim(), spent: c.spent,
+    color: colors[cards.length <= TOP_CARDS ? cards.indexOf(c) : i]!,
   }));
   const others = cards.filter((c) => !biggest.has(c)).reduce((a, c) => a + c.spent, 0);
-  const slices = [...named, ...(others ? [{ id: "", name: "Other cards", spent: others, color: token("--series-other") }] : [])]
+  const slices = [...named, ...(others ? [{ id: "", name: "Other cards", ref: "", spent: others, color: token("--series-other") }] : [])]
     .filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent);
   const total = slices.reduce((a, c) => a + c.spent, 0);
   const member = viewedMember()?.id ?? "";
@@ -493,8 +494,11 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
     ...baseOption(),
     tooltip: {
       ...(baseOption().tooltip as object), trigger: "item",
-      formatter: (p: { color: string; name: string; value: number }) =>
-        `${tooltipDot(p.color, false)}${escapeHtml(p.name)}<br><b>${formatCents(p.value)}</b> · ${formatPercent(p.value / total)}`,
+      formatter: (p: { color: string; name: string; value: number; dataIndex: number }) => {
+        const ref = slices[p.dataIndex]?.ref;
+        return `${tooltipDot(p.color, false)}${escapeHtml(p.name)}${ref ? ` <span class="choice-note">${escapeHtml(ref)}</span>` : ""}`
+          + `<br><b>${formatCents(p.value)}</b> · ${formatPercent(p.value / total)}`;
+      },
     },
     legend: { ...(baseOption().legend as object), top: undefined, bottom: 0, left: "center" },
     // The total in the middle of the ring.
@@ -507,12 +511,18 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
       // Every slice is named beside the ring: with up to ten cards, some colours are close.
       label: {
         show: true, color: token("--muted"), fontSize: 12,
-        formatter: (p: { name: string; value: number }) => `${p.name}  ${formatCompact(p.value)}`,
+        // A card's number in smaller type after its name. Rich text treats {, } and | as markup: a
+        // name or number holding one is shown plain.
+        formatter: (p: { name: string; value: number; dataIndex: number }) => {
+          const ref = slices[p.dataIndex]?.ref;
+          return ref && !/[{}|]/.test(p.name + ref) ? `${p.name} {ref|${ref}}  ${formatCompact(p.value)}` : `${p.name}  ${formatCompact(p.value)}`;
+        },
+        rich: { ref: { fontSize: 10, color: token("--muted") } },
       },
       labelLine: { length: 10, length2: 12, lineStyle: { color: token("--chart-axis") } },
       avoidLabelOverlap: true,
       itemStyle: { borderColor: surface, borderWidth: 2 }, emphasis: { scale: true, scaleSize: 4 },
-      data: slices.map((c) => ({ name: c.name, value: c.spent, itemStyle: { color: c.color } })),
+      data: slices.map((c) => ({ name: c.name, note: c.ref || undefined, value: c.spent, itemStyle: { color: c.color } })),
     }],
   };
   return (
@@ -523,7 +533,7 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
           if (id) showInLedger({ account: id, kind: "expense", member });
         }} />
       <TableView head={["Card", "Spent", "Share"]}
-        rows={slices.map((c) => [c.name, formatCents(c.spent), formatPercent(c.spent / total)])}
+        rows={slices.map((c) => [c.ref ? `${c.name} ${c.ref}` : c.name, formatCents(c.spent), formatPercent(c.spent / total)])}
         foot={["Total", formatCents(total), formatPercent(1)]} />
     </Card>
   );

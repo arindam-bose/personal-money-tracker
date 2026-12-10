@@ -121,6 +121,8 @@ interface Props {
 
 interface LegendEntry {
   name: string;
+  /** Shown small after the name, like a card's "**0883": a pie slice's `note`. */
+  note?: string;
   color: string;
   /** A lighter shade ("the rest" of a stack), drawn at 40% like its bars. */
   faded: boolean;
@@ -130,6 +132,8 @@ interface LegendEntry {
 interface SeriesLike {
   type?: string;
   name?: string;
+  /** A pie slice's small text after its name in the legend (ECharts ignores it). */
+  note?: string;
   itemStyle?: { color?: string; opacity?: number };
   lineStyle?: { type?: string };
   data?: unknown[];
@@ -143,11 +147,11 @@ function legendEntries(option: ChartOption): LegendEntry[] | null {
   const legend = option.legend as { data?: string[]; show?: boolean } | undefined;
   if (!legend || legend.show === false) return null;
   const entries = new Map<string, LegendEntry>();
-  const add = (name: string | undefined, style: SeriesLike["itemStyle"], dashed = false) => {
-    if (name && !entries.has(name)) entries.set(name, { name, color: style?.color ?? "", faded: isFaded(style), dashed });
+  const add = (name: string | undefined, style: SeriesLike["itemStyle"], dashed = false, note?: string) => {
+    if (name && !entries.has(name)) entries.set(name, { name, note, color: style?.color ?? "", faded: isFaded(style), dashed });
   };
   for (const s of (option.series ?? []) as SeriesLike[]) {
-    if (s.type === "pie") for (const d of (s.data ?? []) as SeriesLike[]) add(d.name, d.itemStyle);
+    if (s.type === "pie") for (const d of (s.data ?? []) as SeriesLike[]) add(d.name, d.itemStyle, false, d.note);
     else add(s.name, s.itemStyle, s.lineStyle?.type === "dashed");
   }
   return legend.data ? legend.data.flatMap((n) => entries.get(n) ?? []) : [...entries.values()];
@@ -206,6 +210,7 @@ export function Chart({ option, height, label, onPick }: Props) {
                 onClick={() => toggle(x.name)}>
                 <span class={`swatch ${x.dashed ? "dashed" : ""}`} style={{ "--c": x.color, opacity: x.faded ? 0.4 : 1 }} />
                 {x.name}
+                {x.note && <span class="choice-note">{x.note}</span>}
               </button>
             </li>
           ))}
