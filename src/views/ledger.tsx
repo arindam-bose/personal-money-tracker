@@ -343,11 +343,12 @@ export function LedgerView() {
   const accountTag = (id: string) => {
     const a = accountById.get(id);
     const ref = a?.ref.trim();
+    // Not wrapped: the name and number sit straight on the cell's line, so only names can shrink.
     return (
-      <span class="acct">
+      <>
         <span class="acct-name">{a?.name ?? "?"}</span>
         {ref && <span class="choice-note">{ref}</span>}
-      </span>
+      </>
     );
   };
   const catName = new Map(
@@ -517,15 +518,11 @@ export function LedgerView() {
               </td>
               {/* The title shows the whole name when the column is too narrow for it. */}
               <td class="c-account" title={accountText(e)}>
-                {e.kind === "transfer" ? (
-                  // Two lines, From over "→ To", so both names show whole (a phone puts them on one).
-                  <span class="acct-line acct-transfer">
-                    {accountTag(e.entry.from)}
-                    <span class="acct-to"><span class="acct-arrow">→</span>{accountTag(e.entry.to)}</span>
-                  </span>
-                ) : (
-                  <span class="acct-line">{accountTag(e.entry.account)}</span>
-                )}
+                <span class={e.kind === "transfer" ? "acct-line acct-transfer" : "acct-line"}>
+                  {e.kind === "transfer"
+                    ? <>{accountTag(e.entry.from)}<span class="acct-arrow">→</span>{accountTag(e.entry.to)}</>
+                    : accountTag(e.entry.account)}
+                </span>
               </td>
               {household && <td class="c-person">{memberName(e.entry.member)}</td>}
               <td class="c-tags">

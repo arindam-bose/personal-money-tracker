@@ -785,27 +785,11 @@ table.entries tbody tr:hover {
 .c-account { width: 21%; }
 .c-tags { width: 7%; }
 
-/* The Account column: a name shrinks to an ellipsis; its number and the arrow never do. */
-.acct-line,
-.acct-to {
+/* The Account column: each name shrinks to an ellipsis on its own; numbers and the arrow never do. */
+.acct-line {
   display: flex;
   align-items: baseline;
   min-width: 0;
-}
-/* A transfer: From on the first line, "→ To" under it. */
-.acct-transfer {
-  flex-direction: column;
-  align-items: flex-start;
-}
-.acct-transfer > .acct,
-.acct-to {
-  max-width: 100%;
-}
-.acct {
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-  flex: 0 1 auto;
 }
 .acct-name {
   /* Enough for a few letters: a long transfer shortens both names, but never to nothing. */
@@ -813,15 +797,15 @@ table.entries tbody tr:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.acct .choice-note {
+.acct-line .choice-note,
+.acct-arrow {
   flex: none;
 }
-.acct .choice-note {
+.acct-line .choice-note {
   margin-left: 4px;
 }
 .acct-arrow {
-  flex: none;
-  margin-right: 5px;
+  margin: 0 5px;
 }
 .c-person { width: 6%; }
 .c-amount { width: 120px; }
@@ -945,11 +929,12 @@ tr.row-transfer td {
   table.entries .c-date { grid-area: date; }
   table.entries .c-cat { grid-area: cat; }
   table.entries .c-account { grid-area: account; }
-  /* No room for account numbers on a phone's second line: names only, as before. */
-  table.entries .c-account .choice-note { display: none; }
-  table.entries .acct-transfer { flex-direction: row; align-items: baseline; }
-  table.entries .acct-transfer .acct-arrow { margin-left: 5px; }
+  /* Room for the account's numbers: the category stops at a few words, and a name shrinks as far
+     as it must while its number stays whole. */
+  table.entries .c-cat { max-width: 6.5em; }
   table.entries .acct-name { min-width: 0; }
+  /* A transfer can't fit two names and two numbers here: it shows the names only. */
+  table.entries .acct-transfer .choice-note { display: none; }
   table.entries .c-person { grid-area: person; text-align: right; }
   table.entries .c-tags { display: none; }
 
