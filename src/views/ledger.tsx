@@ -333,16 +333,17 @@ export function LedgerView() {
     const a = accountById.get(id);
     return a ? (a.ref.trim() ? `${a.name} ${a.ref.trim()}` : a.name) : "?";
   };
-  /** The account, or "From → To" for a transfer, numbers included: the cell's title. */
+  const accountName = (id: string) => accountById.get(id)?.name ?? "?";
+  /** The cell's title: the account with its number, or "From → To" for a transfer, names only. */
   const accountText = (e: AnyEntry) =>
-    e.kind === "transfer" ? `${accountWithRef(e.entry.from)} → ${accountWithRef(e.entry.to)}` : accountWithRef(e.entry.account);
+    e.kind === "transfer" ? `${accountName(e.entry.from)} → ${accountName(e.entry.to)}` : accountWithRef(e.entry.account);
   /**
    * One account in the Account column: the name gives way when the column is narrow, and the
-   * number after it stays whole, so a transfer still shows both numbers.
+   * number after it, if shown, stays whole. A transfer shows names only, to keep the column short.
    */
-  const accountTag = (id: string) => {
+  const accountTag = (id: string, withRef: boolean) => {
     const a = accountById.get(id);
-    const ref = a?.ref.trim();
+    const ref = withRef && a?.ref.trim();
     // Not wrapped: the name and number sit straight on the cell's line, so only names can shrink.
     return (
       <>
@@ -518,10 +519,10 @@ export function LedgerView() {
               </td>
               {/* The title shows the whole name when the column is too narrow for it. */}
               <td class="c-account" title={accountText(e)}>
-                <span class={e.kind === "transfer" ? "acct-line acct-transfer" : "acct-line"}>
+                <span class="acct-line">
                   {e.kind === "transfer"
-                    ? <>{accountTag(e.entry.from)}<span class="acct-arrow">→</span>{accountTag(e.entry.to)}</>
-                    : accountTag(e.entry.account)}
+                    ? <>{accountTag(e.entry.from, false)}<span class="acct-arrow">→</span>{accountTag(e.entry.to, false)}</>
+                    : accountTag(e.entry.account, true)}
                 </span>
               </td>
               {household && <td class="c-person">{memberName(e.entry.member)}</td>}

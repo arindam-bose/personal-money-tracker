@@ -785,7 +785,7 @@ table.entries tbody tr:hover {
 .c-account { width: 21%; }
 .c-tags { width: 7%; }
 
-/* The Account column: each name shrinks to an ellipsis on its own; numbers and the arrow never do. */
+/* The Account column: a name shrinks to an ellipsis; its number and a transfer's arrow never do. */
 .acct-line {
   display: flex;
   align-items: baseline;
@@ -929,12 +929,10 @@ tr.row-transfer td {
   table.entries .c-date { grid-area: date; }
   table.entries .c-cat { grid-area: cat; }
   table.entries .c-account { grid-area: account; }
-  /* Room for the account's numbers: the category stops at a few words, and a name shrinks as far
+  /* Room for the account's number: the category stops at a few words, and a name shrinks as far
      as it must while its number stays whole. */
   table.entries .c-cat { max-width: 6.5em; }
   table.entries .acct-name { min-width: 0; }
-  /* A transfer can't fit two names and two numbers here: it shows the names only. */
-  table.entries .acct-transfer .choice-note { display: none; }
   table.entries .c-person { grid-area: person; text-align: right; }
   table.entries .c-tags { display: none; }
 
