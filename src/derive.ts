@@ -662,20 +662,6 @@ export function weeklyEarnings(ledger: Ledger, year: number): WeekEarn[] {
 }
 
 /**
- * How a chart names each account: its name, and its number (its "**0883" or handle) to show small
- * after it. A legend and its show/hide go by name, so accounts that share a name take their number
- * into it, each keeping its own entry.
- */
-export function chartNames(accounts: Account[]): Map<string, { name: string; ref: string }> {
-  const count = new Map<string, number>();
-  for (const a of accounts) count.set(a.name, (count.get(a.name) ?? 0) + 1);
-  return new Map(accounts.map((a) => {
-    const ref = a.ref.trim();
-    return [a.id, count.get(a.name)! > 1 && ref ? { name: `${a.name} ${ref}`, ref: "" } : { name: a.name, ref }];
-  }));
-}
-
-/**
  * What was spent on each credit card, in the order the cards are listed. Every card is
  * there, at 0 if unused, so a card keeps its place (and its colour) whatever the others do.
  */

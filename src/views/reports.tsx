@@ -6,7 +6,7 @@ import { useSignal, useSignalEffect } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import {
-  MONTH_SHORT, balanceSeries, cardSpending, chartNames, earningsByMonth, hasLoanAccount, moneyFlow, monthlySummaries, ratio, shortDate, spendingByMonth, subscriptionAverage, subscriptionTags, subscriptions, taggedWith, itemKey, ledgerOf, forMember, localToday, weeklyEarnings, weeklySpending,
+  MONTH_SHORT, balanceSeries, cardSpending, earningsByMonth, hasLoanAccount, moneyFlow, monthlySummaries, ratio, shortDate, spendingByMonth, subscriptionAverage, subscriptionTags, subscriptions, taggedWith, itemKey, ledgerOf, forMember, localToday, weeklyEarnings, weeklySpending,
   type Cadence, type FlowGroup, type Ledger,
 } from "../derive";
 // Every amount on this page goes through these, so Hide the numbers covers them all.
@@ -473,9 +473,9 @@ function CardUsageCard({ ledger: l }: { ledger: Ledger }) {
   // colours go by the named cards' order. Slices and rows run largest first.
   const cards = cardSpending(l);
   const biggest = new Set([...cards].filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent).slice(0, TOP_CARDS));
-  const names = chartNames(cards.map((c) => c.account));
   const named = cards.filter((c) => biggest.has(c)).map((c, i) => ({
-    id: c.account.id, ...names.get(c.account.id)!, spent: c.spent, color: colors[cards.length <= TOP_CARDS ? cards.indexOf(c) : i]!,
+    id: c.account.id, name: c.account.name, ref: c.account.ref.trim(), spent: c.spent,
+    color: colors[cards.length <= TOP_CARDS ? cards.indexOf(c) : i]!,
   }));
   const others = cards.filter((c) => !biggest.has(c)).reduce((a, c) => a + c.spent, 0);
   const slices = [...named, ...(others ? [{ id: "", name: "Other cards", ref: "", spent: others, color: token("--series-other") }] : [])]

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accountsOverview, balanceSeries, budgetTarget, countsInNetEarnings, earningsByCategory, netEarningNames, forMember, monthsBefore, budgetView, monthProgress, balances, moneyFlow, monthlySummaries, remainingRetirement, spendingOffsetCategories,
-  spendByCategory, spendingByMonth, summarize, tagTotal, weeklySpending, weeksOf, earningsByMonth, weeklyEarnings, cardSpending, chartNames, type MoneyFlow, type Summary,
+  spendByCategory, spendingByMonth, summarize, tagTotal, weeklySpending, weeksOf, earningsByMonth, weeklyEarnings, cardSpending, type MoneyFlow, type Summary,
 } from "../src/derive";
 import { sample } from "./helpers";
 
@@ -280,17 +280,6 @@ describe("report series", () => {
     const cards = cardSpending(ledger);
     expect(cards.map((c) => c.account.id)).toEqual(ledger.accounts.filter((a) => a.type === "credit").map((a) => a.id));
     expect(cards.reduce((a, c) => a + c.spent, 0)).toBe(summarize(ledger).spentBySource.card);
-  });
-
-  it("chart names take the card's number in only when two cards share a name", () => {
-    const card = (id: string, name: string, ref: string) => ({ id, name, ref, type: "credit" as const, opening: 0 });
-    const names = chartNames([card("a", "Visa", "**1111"), card("b", "Visa", " **2222 "), card("c", "Amex", "**3333"), card("d", "Store", "")]);
-    expect([...names.values()]).toEqual([
-      { name: "Visa **1111", ref: "" },
-      { name: "Visa **2222", ref: "" },
-      { name: "Amex", ref: "**3333" },
-      { name: "Store", ref: "" },
-    ]);
   });
 
   it("account totals over time", () => {
