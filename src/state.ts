@@ -4,7 +4,7 @@
 
 import { computed, signal, type Signal } from "@preact/signals";
 import { downloadYear } from "./backup";
-import { deleteYear, eraseAll, getSetting, listYears, loadYear, putEntryChange, putSetup, putSetupAndEntries, replaceYear, setSetting, type YearData } from "./db";
+import { deleteYear, eraseAll, getSetting, listYears, loadYear, putEntryChange, putSetup, putSetupAndEntries, replaceYear, setSetting, setSynced, type YearData } from "./db";
 import { ledgerOf, type Ledger } from "./derive";
 import { ID_PREFIX, STORE, duplicateEntry, newId, slug, type AnyEntry, type Kind } from "./entries";
 import { emptyYearFile, nextYearSetup } from "./rollover";
@@ -136,7 +136,7 @@ export async function openYear(year?: number): Promise<void> {
  * What brings an older year up to date: drop people, owed shares and the old loan and transfer-out expense roles,
  * and give open years Uncategorized. Null when there's nothing to change.
  */
-function upgrade(data: YearData): YearChange | null {
+export function upgrade(data: YearData): YearChange | null {
   const cleaned = withoutPeople(data);
   const base = cleaned ?? { setup: data.setup };
   const change = { ...base, setup: data.setup.closed ? base.setup : withUncategorized(base.setup) };
@@ -156,8 +156,14 @@ export async function loadAllYears(): Promise<YearData[]> {
 // so two quick changes (say, typing budgets down a column) can't overwrite each other.
 let queue: Promise<unknown> = Promise.resolve();
 
+/** Goes up with every change stored, for the connected folder to follow (folder.ts). */
+export const changes = signal(0);
+
 function inTurn<T>(change: () => Promise<T>): Promise<T> {
-  const run = queue.then(change);
+  const run = queue.then(change).then((result) => {
+    changes.value++;
+    return result;
+  });
   queue = run.catch(() => undefined); // a failed change must not block the ones after it
   return run;
 }
@@ -414,7 +420,12 @@ export async function reopenYear(year: number): Promise<void> {
  * remaining year opens instead.
  */
 export async function removeYear(year: number): Promise<void> {
-  await inTurn(() => deleteYear(year));
+  await inTurn(async () => {
+    await deleteYear(year);
+    // Its file in a connected folder stays. Nothing agrees with it any more, so it isn't loaded back,
+    // and starting the year again asks before saving over it.
+    await setSynced(year, "");
+  });
   const open = current.value?.setup.year;
   await openYear(open !== year ? open : undefined);
 }

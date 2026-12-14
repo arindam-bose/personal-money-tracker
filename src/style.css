@@ -348,6 +348,26 @@ a {
   font-size: 12px;
   line-height: 18px;
   color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 16px;
+}
+
+.folder-status.attention {
+  color: var(--danger);
+}
+
+.status-strip button.link {
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* The words beside the button line up with its middle. */
+.setting-row.folder-offer {
+  align-items: center;
 }
 
 main {

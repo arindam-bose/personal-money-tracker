@@ -94,9 +94,12 @@ export async function readJsonFile(file: File): Promise<unknown> {
   }
 }
 
+/** A year file as it is written out, by Backup and to a connected folder alike. */
+export const yearFileText = (file: YearFile): string => JSON.stringify(file, null, 1);
+
 /** Hand a year file to the browser to download under `name`. */
 export function saveYearFile(file: YearFile, name: string): void {
-  const blob = new Blob([JSON.stringify(file, null, 1)], { type: "application/json" });
+  const blob = new Blob([yearFileText(file)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

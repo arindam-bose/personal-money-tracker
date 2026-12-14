@@ -32,28 +32,16 @@ interface PendingReplace {
   answer: (replace: boolean) => void;
 }
 
-/**
- * The question before an import replaces a stored year: what is here now and what the file holds,
- * side by side, with the rows that differ highlighted. Esc, Cancel or a click on the backdrop keeps
- * the stored year.
- */
-function ReplaceDialog(props: { pending: PendingReplace }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  const { fileName, file, stored, answer } = props.pending;
+/** A stored year and a file's, side by side, with the rows that differ highlighted. */
+export function CompareYears({ stored, file }: { stored: YearSummary; file: YearFile }) {
   const at = new Date(file.exportedAt);
   const exported = Number.isNaN(at.getTime())
     ? "No export date"
     : `Exported ${longDay(at)}`;
   // The latest change of either kind, entries or setup, as the strip under the top bar shows it.
-  // A file without one was saved before files carried it, so anything changed here is newer.
   const here = lastUpdatedAt(stored.setup);
   const there = lastUpdatedAt(file);
-  // To the second, so a change made moments after the file was saved still warns; updatedPair shows the
-  // seconds whenever the minute alone would make the two read the same.
-  const newerHere = here !== undefined && (there === undefined || toSecond(here) > toSecond(there));
+  // updatedPair shows the seconds whenever the minute alone would make the two read the same.
   const [updatedNow, updatedInFile] = updatedPair(here, there);
   const counts = { expenses: file.expenses.length, earnings: file.earnings.length, transfers: file.transfers.length };
   const total = (c: typeof counts) => c.expenses + c.earnings + c.transfers;
@@ -66,6 +54,44 @@ function ReplaceDialog(props: { pending: PendingReplace }) {
     // A backup and an export are different events, so this row is context, never a difference.
     { label: "Backup", now: backupText(stored.setup.lastBackupAt), inFile: exported, compare: false },
   ];
+  return (
+    <table class="compare">
+      <thead>
+        <tr>
+          <th></th>
+          <th>In the tracker</th>
+          <th>In the file</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.label} class={r.compare && r.now !== r.inFile ? "differs" : undefined}>
+            <th scope="row">{r.label}</th>
+            <td>{r.now}</td>
+            <td>{r.inFile}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * The question before an import replaces a stored year: what is here now and what the file holds,
+ * side by side, with the rows that differ highlighted. Esc, Cancel or a click on the backdrop keeps
+ * the stored year.
+ */
+function ReplaceDialog(props: { pending: PendingReplace }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  const { fileName, file, stored, answer } = props.pending;
+  const here = lastUpdatedAt(stored.setup);
+  const there = lastUpdatedAt(file);
+  // To the second, so a change made moments after the file was saved still warns.
+  // A file without a time was saved before files carried it, so anything changed here is newer.
+  const newerHere = here !== undefined && (there === undefined || toSecond(here) > toSecond(there));
   // Answered once, however the dialog closes: Replace answers yes, and the close that follows is ignored.
   const answered = useRef(false);
   const reply = (replace: boolean) => {
@@ -79,24 +105,7 @@ function ReplaceDialog(props: { pending: PendingReplace }) {
   return (
     <Modal dialogRef={dialog} title={`Replace your ${file.year} data?`} onClose={() => reply(false)}>
       <p>"{fileName}" holds {file.year} too. Importing it replaces everything the tracker has for {file.year}.</p>
-      <table class="compare">
-        <thead>
-          <tr>
-            <th></th>
-            <th>In the tracker</th>
-            <th>In the file</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.label} class={r.compare && r.now !== r.inFile ? "differs" : undefined}>
-              <th scope="row">{r.label}</th>
-              <td>{r.now}</td>
-              <td>{r.inFile}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <CompareYears stored={stored} file={file} />
       {newerHere && <p class="warn">The tracker has newer changes than this file: replacing it loses them.</p>}
       <p class="muted">This can't be undone.</p>
       <div class="form-actions">

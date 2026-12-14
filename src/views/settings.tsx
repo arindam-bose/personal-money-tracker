@@ -1,5 +1,5 @@
 // Settings page. Your data: import a year from JSON (see importer.tsx) or start one from scratch (or download the
-// demo), export (back up), close, reopen and delete years. Then the open year's IRA settings,
+// demo), export (back up), close, reopen and delete years. Then saving to a folder (see folder.tsx), the open year's IRA settings,
 // Appearance (light or dark), Offline (the cached copy and updates), Erase everything, On your home screen, Support the tracker, and About.
 
 import { useSignal } from "@preact/signals";
@@ -17,6 +17,7 @@ import { DateInput } from "./date-field";
 import { DemoLink } from "./demo-link";
 import { AboutCard } from "./about";
 import { SupportCard } from "./support";
+import { FolderCard } from "./folder";
 import { IconButton } from "./icons";
 import { ImportButton, importsStarted } from "./importer";
 import { checkForUpdates, offlineChanged, offlineStatus, updateReady } from "../offline";
@@ -180,6 +181,7 @@ export function SettingsView() {
         </ul>
       )}
     </section>
+    <FolderCard />
     {current.value && <YearSettings key={current.value.setup.year} />}
     <AppearanceCard />
     <OfflineCard />

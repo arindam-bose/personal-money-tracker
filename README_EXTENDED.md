@@ -5,7 +5,8 @@ worked out, storage and backups, the Notion importer, and the tests. For what th
 tracker is and how to use it, start with the [README](README.md).
 
 A static site: Vite + Preact + TypeScript, built to plain files. All data lives in
-the browser's IndexedDB; a JSON file per year is the backup. There is no server.
+the browser's IndexedDB; a JSON file per year is the backup, and can be
+kept in a folder the user connects, where the browser allows it. There is no server.
 
 ## Running it
 
@@ -46,6 +47,8 @@ this started). TypeScript is strict, including `noUncheckedIndexedAccess`.
 | `src/validate.ts` | Checks an imported file before anything is stored. |
 | `src/db.ts` | IndexedDB storage. |
 | `src/backup.ts` | JSON import and export. |
+| `src/folder.ts` | Saving to a connected folder: which side wins when the tracker and a file differ, and where it stands. `src/file-system.d.ts` has the browser types it needs that TypeScript leaves out. |
+| `src/views/folder.tsx`, `src/views/connect-folder.tsx` | Its Settings card, the status strip's words, the question when both sides changed, and the Connect button. |
 | `src/demo.ts` | The demo file on the Settings page, built from the standard setup. |
 | `src/year.ts` | When a year's tracking starts: its start date, or January 1. |
 | `src/device.ts` | The browser and system, for backup file names. |
@@ -256,7 +259,8 @@ moves between your own accounts aren't shown.
 - `expenses`, `earnings`, `transfers`: one record per entry, keyed by
   `[year, id]`, because ids like `e0001` repeat every year.
 - `settings`: app-wide values (pinned tags, the year last opened, whether the
-  dashboard's net worth leaves loans out).
+  dashboard's net worth leaves loans out, the connected folder and what was last
+  agreed with it).
 
 Replacing a year on import runs in one transaction: if anything fails, the old
 data stays. The app calls `navigator.storage.persist()` on start so the browser
@@ -376,6 +380,39 @@ is typed `Required<YearFile>`, so a field added later must be added there too. W
 purpose: `lastBackupAt` (an import counts as a backup at `exportedAt`), the year
 last opened, and per-tab filters and periods.
 
+### Saving to a folder
+
+`src/folder.ts`, the same as the Habit Tracker's, with the File System Access API, so only where `showDirectoryPicker`
+exists (Chromium browsers). The folder's handle is stored in `settings`. The page never
+learns the folder's path, only its name. On a later visit the browser may want it allowed
+again, which takes a click (`reconnectFolder`).
+
+IndexedDB stays the working copy and the folder mirrors it: one
+`money-tracker-<year>.json` per year (`folderFileName`), in the backup's format. Every
+action in `state.ts` raises `changes`; a second after the first one, `syncFolder` goes
+through every year, stored or in the folder. It also runs on start and whenever the tab is
+left or come back to. Syncs run one at a time, across tabs too (a Web Lock).
+
+`folderSynced` keeps, per year, a hash of the content the two last agreed on
+(`contentHash`: not the export or change times, nor the app-wide settings). An older
+year is hashed as brought up to date (`upgrade` in `state.ts`) and with its IRA limit filled
+in, since opening and exporting it do that, and it isn't a change the user made. Then, in
+`syncYear`:
+
+| The tracker's year | The file | What happens |
+|---|---|---|
+| changed or new | unchanged or missing | the file is written |
+| unchanged or never stored | changed or new | the file is loaded |
+| changed | changed | the user is asked (`differs`) |
+| stored | can't be read | left alone until the user says to save over it (`damaged`) |
+| deleted here | any | left alone, and not loaded back |
+
+Change times can't decide it: closing a year doesn't set them, and clocks differ. A
+deleted year is kept as `""`, which matches nothing, so starting that year again asks
+before its old file is replaced. A load runs in turn with the other actions and checks
+the tracker's year is still what it was when that was decided. Pins go into a file
+with the next change to its year, not by themselves.
+
 ### Closing a year
 
 `closeYear` makes the year read-only and starts the next one
@@ -488,6 +525,9 @@ have their own `tests/tsconfig.json` so Node's types stay out of the app).
   and saves back byte for byte, and the report functions add up. With
   `data/Notion-<year>/` present they also compare every figure with Notion's
   export. Consecutive years are checked to roll into each other.
+- **Folder test** (`folder.test.ts`): against a stand-in folder, each row of the table
+  under Saving to a folder, an older year brought up to date, a change landing while a file
+  is read, a folder that's gone or not allowed, and disconnecting and erasing leaving the files.
 - **Share test** (`share.test.ts`): a phone opens its share sheet, a computer copies
   the link, closing the sheet (or a second tap while it's open) says nothing, a sheet
   that fails falls back to copying, and a Cmd-, Ctrl- or Shift-click is left to the
