@@ -12,7 +12,7 @@
 
 import { signal } from "@preact/signals";
 import { exportYear, importYear, yearFileText } from "./backup";
-import { dropSettings, getSetting, setSetting, setSynced, setupOf } from "./db";
+import { dropSettings, getSetting, loadYear, setSetting, setSynced, setupOf } from "./db";
 import { iraLimitOf, withChange } from "./setup";
 import { changes, current, refreshYears, storeAndOpen, upgrade, years } from "./state";
 import type { YearFile } from "./types";
@@ -21,6 +21,8 @@ import { validateYearFile } from "./validate";
 export type FolderState =
   /** No folder is connected. */
   | { kind: "none" }
+  /** There is one, not looked at yet since the app opened. */
+  | { kind: "checking"; name: string }
   /** The browser wants the user to allow the folder again, which takes a click. */
   | { kind: "ask"; name: string }
   /** A change is on its way to the folder. */
@@ -29,12 +31,16 @@ export type FolderState =
   | { kind: "saved"; name: string }
   | { kind: "failed"; name: string; why: string };
 
-/** A year that isn't saved until the user decides what to do about its file. */
+/** A year that isn't in step with its file: most wait on the user. */
 export type FolderProblem =
   /** The tracker's year and the file both changed since they last agreed. */
   | { kind: "differs"; year: number; file: YearFile }
   /** The file can't be read as that year. `stored`: the tracker has the year, so could replace it. */
-  | { kind: "damaged"; year: number; errors: string[]; stored: boolean };
+  | { kind: "damaged"; year: number; errors: string[]; stored: boolean }
+  /** The file changed, and is loaded once the form or dialog that's open closes. */
+  | { kind: "waiting"; year: number }
+  /** Reading or writing this one file failed (another program has it open, say). */
+  | { kind: "failed"; year: number; why: string };
 
 export const folderState = signal<FolderState>({ kind: "none" });
 export const folderProblems = signal<FolderProblem[]>([]);
@@ -45,6 +51,15 @@ export type Keep = "tracker" | "file";
 export const folderSupported = () => typeof window !== "undefined" && "showDirectoryPicker" in window;
 
 const SAVE_AFTER_MS = 1000;
+const WAIT_MS = 2000;
+
+/**
+ * Something is open that was filled in from the year as it is: loading a file under it would let
+ * Save put the old version back. Forms that change an existing item carry `data-editing`; one that
+ * only adds doesn't, as it can stay open for a long time and has nothing old in it.
+ */
+const editing = () => typeof document !== "undefined" && document.querySelector("dialog[open], [data-editing]") !== null;
+
 const ACCESS = { mode: "readwrite" } as const;
 
 export const folderFileName = (year: number) => `money-tracker-${year}.json`;
@@ -96,6 +111,8 @@ async function readFile(dir: FileSystemDirectoryHandle, year: number): Promise<R
     if (err instanceof DOMException && err.name === "NotFoundError") return { kind: "none" };
     throw err;
   }
+  // A first save cut short leaves the file made but empty: there's nothing in it to lose.
+  if (!text.trim()) return { kind: "none" };
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -134,8 +151,7 @@ async function syncYear(dir: FileSystemDirectoryHandle, year: number, keep?: Kee
       return null;
     }
     if (read.kind === "damaged") return { kind: "damaged", year, errors: read.errors, stored: false };
-    if (read.kind === "ok") await loadFile(read.file, null);
-    return null;
+    return read.kind === "ok" ? loadFile(read.file, null, keep) : null;
   }
 
   const ours = await contentHash(stored);
@@ -151,10 +167,7 @@ async function syncYear(dir: FileSystemDirectoryHandle, year: number, keep?: Kee
     if (agreed !== ours) await setSynced(year, ours);
     return null;
   }
-  if (keep === "file" || ours === agreed) {
-    await loadFile(read.file, ours);
-    return null;
-  }
+  if (keep === "file" || ours === agreed) return loadFile(read.file, ours, keep);
   if (theirs === agreed) return save();
   // Known from now on, so deleting the year here doesn't bring the file's back.
   if (agreed === undefined) await setSynced(year, "");
@@ -164,16 +177,20 @@ async function syncYear(dir: FileSystemDirectoryHandle, year: number, keep?: Kee
 /**
  * Put a file's year in the tracker, in turn with the changes being saved. `expected` is the hash of
  * the tracker's year when that was decided: if it changed since, nothing is loaded, and the change
- * itself brings the next sync, which decides again.
+ * itself brings the next sync, which decides again. It waits while something is being edited, unless
+ * the user just chose the file.
  */
-async function loadFile(file: YearFile, expected: string | null): Promise<void> {
+async function loadFile(file: YearFile, expected: string | null, keep?: Keep): Promise<FolderProblem | null> {
+  if (!keep && editing()) return { kind: "waiting", year: file.year };
   const loaded = await storeAndOpen(async () => {
     if (!(await getSetting("folder"))) return false; // disconnected, or everything erased, meanwhile
     const now = await exportYear(file.year);
     if ((now && (await contentHash(now))) !== expected) return false;
-    return (await importYear(file)).ok;
-  }, current.value?.setup.year ?? file.year);
+    // Not a backup the user took, so the last one they did stays as it was.
+    return (await importYear(file, { lastBackupAt: (await loadYear(file.year))?.setup.lastBackupAt })).ok;
+  }, () => current.value?.setup.year ?? file.year);
   if (loaded) await setSynced(file.year, await contentHash(file));
+  return null;
 }
 
 // One at a time, in this tab and in any other: two tabs share the one folder.
@@ -216,9 +233,15 @@ async function syncAll(dir: FileSystemDirectoryHandle, choice?: { year: number; 
     const problems: FolderProblem[] = [];
     // Newest first: on a device with nothing stored, the first one loaded is the one that opens.
     for (const year of [...all].sort((a, b) => b - a)) {
-      const problem = await syncYear(dir, year, choice?.year === year ? choice.keep : undefined);
-      if (problem) problems.push(problem);
+      try {
+        const problem = await syncYear(dir, year, choice?.year === year ? choice.keep : undefined);
+        if (problem) problems.push(problem);
+      } catch (err) {
+        // One file in use elsewhere mustn't keep the other years from being saved.
+        problems.push({ kind: "failed", year, why: reason(err) });
+      }
     }
+    if (problems.some((p) => p.kind === "waiting")) timer ??= setTimeout(() => void syncFolder(), WAIT_MS);
     folderProblems.value = problems;
     folderState.value = { kind: timer === undefined ? "saved" : "saving", name };
   } catch (err) {
@@ -237,7 +260,13 @@ export function syncFolder(choice?: { year: number; keep: Keep }): Promise<void>
     if (dir) return syncAll(dir, choice);
     folderProblems.value = [];
     folderState.value = { kind: "none" };
-  });
+  }).catch(failed);
+}
+
+/** Something went wrong before the folder itself was reached: say so, where one is connected. */
+function failed(err: unknown): void {
+  const s = folderState.value;
+  if (s.kind !== "none") folderState.value = { kind: "failed", name: s.name, why: reason(err) };
 }
 
 /** Save to the folder shortly: a second after the first change, with whatever else changed by then. */
@@ -270,8 +299,12 @@ export async function connectFolder(): Promise<void> {
 
 /** Ask the browser for the folder again. Call it from a click. */
 export async function reconnectFolder(): Promise<void> {
-  const dir = await getSetting("folder");
-  if (dir) await dir.requestPermission(ACCESS);
+  try {
+    const dir = await getSetting("folder");
+    if (dir) await dir.requestPermission(ACCESS);
+  } catch (err) {
+    return failed(err);
+  }
   await syncFolder();
 }
 
@@ -282,9 +315,16 @@ export async function disconnectFolder(): Promise<void> {
   await syncFolder();
 }
 
+/** Whether there's a folder, before anything is shown, so nothing says otherwise while it's being read. */
+export async function findFolder(): Promise<void> {
+  const dir = folderSupported() ? await getSetting("folder").catch(() => undefined) : undefined;
+  if (dir && folderState.value.kind === "none") folderState.value = { kind: "checking", name: dir.name };
+}
+
 /**
  * Start keeping the folder in step: now, after every change, when the tab is left (the last moment
- * to save) and when it's come back to (the files may have changed). Call once, when the app starts.
+ * to save) and when it, or its window, is come back to (the files may have changed). Call once,
+ * when the app starts.
  */
 export function startFolder(): void {
   if (!folderSupported()) return;
@@ -295,4 +335,6 @@ export function startFolder(): void {
     else syncSoon();
   });
   document.addEventListener("visibilitychange", () => void syncFolder());
+  // A window left in view beside another never counts as hidden.
+  window.addEventListener("focus", () => void syncFolder());
 }

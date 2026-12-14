@@ -3,10 +3,10 @@ import { useEffect, useRef } from "preact/hooks";
 import { version } from "../package.json";
 import { chooseConsent, consentAsked, takeConsentOpener, type Consent } from "./analytics";
 import { lastUpdatedAt, updatedAt } from "./derive";
-import { folderProblems, folderState, startFolder } from "./folder";
+import { findFolder, folderProblems, folderState, startFolder } from "./folder";
 import { updateReady } from "./offline";
 import { backupDue, backupText, requestPersistence } from "./storage";
-import { backUpYear, current, loadSettings, openYear, persistState, years } from "./state";
+import { backUpYear, current, followOtherTabs, loadSettings, openYear, persistState, switchYear, years } from "./state";
 import type { ComponentType } from "preact";
 import { AccountsView } from "./views/accounts";
 import { AddMenu } from "./views/add-menu";
@@ -69,7 +69,8 @@ export function App() {
   useEffect(() => {
     requestPersistence().then((s) => (persistState.value = s));
     // The folder after the ledger itself: what's stored here shows at once, whatever the folder does.
-    openYear().then(startFolder);
+    findFolder().then(() => openYear()).then(startFolder);
+    followOtherTabs();
     loadSettings();
     const onHash = () => {
       page.value = pageFromHash();
@@ -87,7 +88,7 @@ export function App() {
   const setup = current.value?.setup;
   const hasEntries = !!current.value && current.value.expenses.length + current.value.earnings.length + current.value.transfers.length > 0;
   /** The open year is in a connected folder, so its backup isn't nagged about. */
-  const inFolder = (folderState.value.kind === "saved" || folderState.value.kind === "saving")
+  const inFolder = ["checking", "saving", "saved"].includes(folderState.value.kind)
     && !folderProblems.value.some((p) => p.year === setup?.year);
   const backupReminder = setup && !inFolder && backupDue(setup, hasEntries) ? backupText(setup.lastBackupAt) : null;
   const updated = setup && lastUpdatedAt(setup);
@@ -139,7 +140,7 @@ export function App() {
             </button>
           )}
           {allYears ? <span class="muted">All years</span> : years.value.length > 0 && (
-            <select aria-label="Year" value={setup?.year} onChange={(e) => openYear(Number(e.currentTarget.value))}>
+            <select aria-label="Year" value={setup?.year} onChange={(e) => switchYear(Number(e.currentTarget.value))}>
               {years.value.map((y) => <option value={y.setup.year}>{y.setup.year}</option>)}
             </select>
           )}

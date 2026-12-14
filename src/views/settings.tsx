@@ -8,7 +8,7 @@ import { formatCents, parseCents } from "../money";
 import { localToday, shortDate } from "../derive";
 import { closingBalances, nextYearSetup } from "../rollover";
 import {
-  backUpYear, closeYear, current, eraseEverything, iraLimit, ledger, openYear, persistState, readOnly, removeYear, reopenYear, saveIraBeforeStart, saveIraLimit, startYear, years,
+  backUpYear, closeYear, current, eraseEverything, iraLimit, ledger, persistState, readOnly, removeYear, reopenYear, saveIraBeforeStart, saveIraLimit, startYear, switchYear, years,
 } from "../state";
 import { IRA_LIMITS, iraLimitOf } from "../setup";
 import { HIDDEN_AMOUNT, maskedCents, numbersHidden } from "../hide-numbers";
@@ -502,7 +502,7 @@ function CloseYearPanel(props: { year: number; onDone: (message: string) => void
   const { year } = props;
   // Closing works on the open year, so switch to it first if needed.
   useEffect(() => {
-    if (current.value?.setup.year !== year) openYear(year);
+    if (current.value?.setup.year !== year) switchYear(year);
   }, [year]);
   if (current.value?.setup.year !== year) return <p class="muted">Opening {year}…</p>;
   const data = current.value;

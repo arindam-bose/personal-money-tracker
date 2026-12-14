@@ -18,12 +18,22 @@ const deciding = signal<number | null>(null);
 /** What a problem is, in a sentence. */
 function problemText(p: FolderProblem): string {
   return p.kind === "differs" ? `${p.year} isn't being saved: its file holds a different ledger.`
+    : p.kind === "waiting" ? `${p.year} changed in the folder. It loads once you finish what's open.`
+    : p.kind === "failed" ? `${p.year} couldn't be saved. ${p.why}`
     : p.stored ? `${p.year} isn't being saved: its file can't be read.`
     : `${folderFileName(p.year)} can't be read.`;
 }
 
-/** With the year in the tracker there's a choice to make; without, only what's wrong to read. */
-const chooseText = (p: FolderProblem) => (p.kind === "damaged" && !p.stored ? "Details…" : "Choose…");
+/** What can be done about a problem: a choice to make, what's wrong to read, or another try. */
+function ProblemButton({ problem: p }: { problem: FolderProblem }) {
+  if (p.kind === "waiting") return null;
+  if (p.kind === "failed") return <button type="button" class="link" onClick={() => syncFolder()}>Try again</button>;
+  return (
+    <button type="button" class="link" onClick={() => (deciding.value = p.year)}>
+      {p.kind === "damaged" && !p.stored ? "Details…" : "Choose…"}
+    </button>
+  );
+}
 
 /** Where the folder stands, for the strip under the top bar; nothing without a folder. */
 export function FolderStatus() {
@@ -37,9 +47,9 @@ export function FolderStatus() {
   }
   const problem = folderProblems.value[0];
   if (problem) {
-    return <span class="folder-status attention">{problemText(problem)} <button type="button" class="link" onClick={() => (deciding.value = problem.year)}>{chooseText(problem)}</button></span>;
+    return <span class="folder-status attention">{problemText(problem)} <ProblemButton problem={problem} /></span>;
   }
-  return <span class="folder-status">{s.kind === "saving" ? `Saving to “${s.name}”…` : `Saved to “${s.name}”`}</span>;
+  return <span class="folder-status">{s.kind === "checking" ? `Checking “${s.name}”…` : s.kind === "saving" ? `Saving to “${s.name}”…` : `Saved to “${s.name}”`}</span>;
 }
 
 /** Settings: connect a folder, see how it's going, and stop. Only where the browser can do it. */
@@ -69,7 +79,7 @@ export function FolderCard() {
           </p>
           {folderProblems.value.map((p) => (
             <p class="warn" key={p.year}>
-              {problemText(p)} <button type="button" class="link" onClick={() => (deciding.value = p.year)}>{chooseText(p)}</button>
+              {problemText(p)} <ProblemButton problem={p} />
             </p>
           ))}
           <div class="setting-row">
@@ -91,24 +101,29 @@ export function FolderCard() {
 /** The question about a year, mounted once in app.tsx. It opens by itself the first time a year differs. */
 export function FolderLayer() {
   const asked = useRef(new Set<number>());
-  const problems = folderProblems.value;
+  const problems = folderProblems.value.filter((p) => p.kind === "differs" || p.kind === "damaged");
+  const { kind } = folderState.value;
   useEffect(() => {
+    const open = deciding.value;
+    if (open !== null) {
+      // Settled meanwhile (the file was put right, say): nothing left to ask.
+      if (!problems.some((p) => p.year === open)) deciding.value = null;
+      return;
+    }
+    // Only once the folder was read: when it can't be, no year has been found to agree again.
+    if (kind !== "saved" && kind !== "saving") return;
     const differ = problems.filter((p) => p.kind === "differs").map((p) => p.year);
     for (const year of asked.current) if (!differ.includes(year)) asked.current.delete(year);
     const next = differ.find((year) => !asked.current.has(year));
-    if (next === undefined || deciding.value !== null) return;
+    if (next === undefined) return;
     asked.current.add(next);
     deciding.value = next;
-  }, [problems, deciding.value]);
+  }, [folderProblems.value, kind, deciding.value]);
   const problem = problems.find((p) => p.year === deciding.value);
-  // Settled meanwhile (the file was put right, say): nothing left to ask.
-  useEffect(() => {
-    if (deciding.value !== null && !problem) deciding.value = null;
-  }, [problem, deciding.value]);
   return problem ? <DecideDialog key={problem.year} problem={problem} /> : null;
 }
 
-function DecideDialog({ problem }: { problem: FolderProblem }) {
+function DecideDialog({ problem }: { problem: Extract<FolderProblem, { kind: "differs" | "damaged" }> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();

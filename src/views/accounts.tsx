@@ -283,7 +283,7 @@ function ValuationForm(props: { account: Account; setup: YearSetup; onDone: () =
   }
 
   return (
-    <form class="inline-form" onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && props.onDone()}>
+    <form class="inline-form" data-editing="" onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && props.onDone()}>
       <p class="muted small">
         {a.type === "asset"
           ? <>What {a.name} is worth. Until the next update it counts at this amount in net worth, and a new year starts with it.</>
@@ -339,7 +339,7 @@ function CloseForm(props: { account: Account; setup: YearSetup; onDone: () => vo
   }
 
   return (
-    <form class="inline-form" onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && props.onDone()}>
+    <form class="inline-form" data-editing="" onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && props.onDone()}>
       <p class="muted small">
         {hasValuations(a.type)
           ? <>From this day {a.name} counts for nothing in net worth, as when it's sold. Record what you got for it as an earning or a transfer into the account it went to.</>
@@ -483,7 +483,7 @@ function AccountForm(props: { account?: Account; first?: boolean; onDone: () => 
   }
 
   return (
-    <form class="inline-form" onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && props.onDone()}>
+    <form class="inline-form" data-editing={props.account && ""} onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && props.onDone()}>
       {props.first && <p class="hint-box">Start by adding the accounts you track: bank accounts, cash, cards, investment accounts, loans and assets.</p>}
       <div class="fields">
         <label class="field w-item">

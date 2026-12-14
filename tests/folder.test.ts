@@ -1,21 +1,24 @@
 // A connected folder: which side wins when the tracker and a file differ, and that neither a
 // missing folder, a damaged file nor a deleted year ever costs anyone their ledger. As in the Habit Tracker.
 
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { exportYear, importYear } from "../src/backup";
-import { getSetting, loadYear } from "../src/db";
+import { getSetting, loadYear, putSetup } from "../src/db";
 import { contentHash, disconnectFolder, folderProblems, folderState, reconnectFolder, syncFolder, useFolder, yearOfFileName } from "../src/folder";
-import { closeYear, current, eraseEverything, openYear, pins, removeYear, saveEntry, startYear } from "../src/state";
+import { closeYear, current, eraseEverything, openYear, pins, removeYear, saveEntry, startYear, storeAndOpen, switchYear } from "../src/state";
 import type { Expense, YearFile } from "../src/types";
 import { freshDb, sample } from "./helpers";
 
 // A browser's folder handle can be stored in IndexedDB; a stand-in with methods can't, so it's kept here.
-const kept = vi.hoisted(() => ({ folder: undefined as unknown }));
+const kept = vi.hoisted(() => ({ folder: undefined as unknown, broken: false }));
 vi.mock("../src/db", async (load) => {
   const db = await load<typeof import("../src/db")>();
   return {
     ...db,
-    getSetting: (key: never) => (key === "folder" ? Promise.resolve(kept.folder) : db.getSetting(key)),
+    getSetting: async (key: never) => {
+      if (kept.broken) throw new Error("no database");
+      return key === "folder" ? kept.folder : db.getSetting(key);
+    },
     setSetting: async (key: never, value: never) => (key === "folder" ? void (kept.folder = value) : db.setSetting(key, value)),
     dropSettings: (...keys: never[]) => {
       if (keys.includes("folder" as never)) kept.folder = undefined;
@@ -33,6 +36,8 @@ class FakeFolder {
   permission: PermissionState = "granted";
   gone = false;
   writes = 0;
+  /** A file another program has open. */
+  locked = "";
   /** Runs once, after the next file is read: something happening at just the wrong moment. */
   afterRead: (() => Promise<unknown>) | null = null;
   constructor(readonly name: string) {}
@@ -56,6 +61,7 @@ class FakeFolder {
         },
       }),
       createWritable: async () => {
+        if (name === this.locked) throw new DOMException("locked", "NoModificationAllowedError");
         let text = "";
         return {
           write: async (t: string) => void (text = t),
@@ -93,6 +99,7 @@ async function reset() {
   current.value = null;
   folder = new FakeFolder("Money");
 }
+afterEach(() => vi.unstubAllGlobals());
 beforeEach(reset);
 
 /** The sample year stored, open, and saved to the folder. */
@@ -214,7 +221,6 @@ it("doesn't load a file over a change made while it was being read", async () =>
   await connected();
   folder.put(year("new-file"));
   // Queued as the file's turn to load comes, so it lands between the decision and the load.
-  const { storeAndOpen } = await import("../src/state");
   let change: Promise<void> | undefined;
   folder.afterRead = async () => {
     void storeAndOpen(() => new Promise((r) => setTimeout(r, 50)), 2026);
@@ -230,7 +236,7 @@ it("doesn't load a file over a change made while it was being read", async () =>
 it("leaves a damaged file alone until told to replace it", async () => {
   await importYear(sample());
   await openYear(2026);
-  for (const text of ["", "{ half", JSON.stringify({ app: "habit-tracker" })]) {
+  for (const text of ["{ half", JSON.stringify({ app: "habit-tracker" })]) {
     folder.files.set("money-tracker-2026.json", text);
     await connect(folder);
     expect(folderProblems.value).toMatchObject([{ kind: "damaged", year: 2026, stored: true }]);
@@ -293,4 +299,94 @@ it("disconnecting, or erasing everything, leaves the files", async () => {
   // Connected again, the folder brings it all back.
   await connect(folder);
   expect(await loadYear(2026)).not.toBeNull();
+});
+
+it("takes an empty file, left by a first save cut short, as not there yet", async () => {
+  folder.files.set("money-tracker-2026.json", "");
+  await connected();
+  expect(folderProblems.value).toEqual([]);
+  expect(folder.writes).toBe(1);
+});
+
+it("still saves the other years when one file is in use, and says which", async () => {
+  await importYear({ ...sample(), year: 2025, expenses: [], earnings: [], transfers: [] });
+  await importYear(sample());
+  await openYear(2026);
+  folder.locked = "money-tracker-2026.json";
+  await connect(folder);
+  expect(folder.files.has("money-tracker-2025.json")).toBe(true);
+  expect(folderProblems.value).toEqual([{ kind: "failed", year: 2026, why: "Another program is using the file." }]);
+  folder.locked = "";
+  await syncFolder();
+  expect(folderProblems.value).toEqual([]);
+  expect(folder.files.has("money-tracker-2026.json")).toBe(true);
+});
+
+it("waits to load a file while something is being edited, unless it was just chosen", async () => {
+  await connected();
+  folder.put(year("new1"));
+  vi.stubGlobal("document", { querySelector: () => ({}) });
+  await syncFolder();
+  expect(folderProblems.value).toEqual([{ kind: "waiting", year: 2026 }]);
+  expect(await here()).toEqual([]);
+  // It looks again by itself once the form is closed.
+  vi.stubGlobal("document", { querySelector: () => null });
+  await vi.waitFor(() => expect(folderProblems.value).toEqual([]), 4000);
+  expect(await here()).toEqual(["new1"]);
+});
+
+it("doesn't count a file it loads as a backup taken", async () => {
+  await connected();
+  const before = (await loadYear(2026))!.setup.lastBackupAt;
+  expect(before).toBeDefined();
+  folder.put({ ...year("new1"), exportedAt: "2026-12-30T00:00:00.000Z" });
+  await syncFolder();
+  expect(await here()).toEqual(["new1"]);
+  expect((await loadYear(2026))!.setup.lastBackupAt).toBe(before);
+  await eraseEverything();
+  await connect(folder);
+  expect(await here()).toEqual(["new1"]);
+  expect((await loadYear(2026))!.setup.lastBackupAt).toBeUndefined();
+});
+
+it("doesn't go back to a year left while its file was being loaded", async () => {
+  await importYear({ ...sample(), year: 2025, expenses: [], earnings: [], transfers: [] });
+  await connected();
+  folder.put(year("new1"));
+  let left: Promise<void> | undefined;
+  folder.afterRead = async () => {
+    void storeAndOpen(() => new Promise((r) => setTimeout(r, 50)), 2026);
+    left = switchYear(2025);
+  };
+  await syncFolder();
+  await left;
+  expect(await here()).toEqual(["new1"]);
+  expect(current.value!.setup.year).toBe(2025);
+});
+
+it("says when the folder can't be reached at all, rather than go on saying Saving", async () => {
+  await connected();
+  kept.broken = true;
+  await syncFolder();
+  expect(folderState.value).toEqual({ kind: "failed", name: "Money", why: "no database" });
+  kept.broken = false;
+  folder.requestPermission = async () => { throw new Error("not now"); };
+  await reconnectFolder();
+  expect(folderState.value).toEqual({ kind: "failed", name: "Money", why: "not now" });
+});
+
+it("saves a year with two accounts of one name, stored before that was refused", async () => {
+  await importYear(sample());
+  const { setup } = (await loadYear(2026))!;
+  const [first, second, ...rest] = setup.accounts;
+  await putSetup({ ...setup, accounts: [{ ...first!, name: "Visa" }, { ...second!, name: "visa ", ref: "**2222" }, ...rest] });
+  // Not opened, so nothing has brought it up to date.
+  await connect(folder);
+  await syncFolder();
+  expect(folderProblems.value).toEqual([]);
+  expect(folder.year().accounts.slice(0, 2).map((a) => a.name)).toEqual(["Visa", "visa (**2222)"]);
+  await openYear(2026);
+  expect(current.value!.setup.accounts[1]!.name).toBe("visa (**2222)");
+  await syncFolder();
+  expect(folder.writes).toBe(1);
 });
