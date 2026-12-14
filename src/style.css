@@ -726,14 +726,16 @@ button.add kbd {
   font-variant-numeric: tabular-nums;
 }
 
-/* Green earnings, red spending: in the ledger's totals, the dashboard's tiles and its accounts table. */
+/* Green earnings, red spending: in the ledger's totals, the dashboard's net worth line, tiles and accounts table. */
 .totals b.pos,
+.hero-parts b.pos,
 .tile-value.pos,
 .acct-table td.pos {
   color: var(--earning);
 }
 
 .totals b.neg,
+.hero-parts b.neg,
 .hero-value.neg,
 .tile-value.neg,
 .acct-table td.neg {
