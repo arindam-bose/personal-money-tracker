@@ -1954,6 +1954,42 @@ button.help-btn:focus-visible {
 }
 
 /* The About card: a term on the left, its value on the right. */
+/* More from the same maker (src/views/more-tools.tsx): the other two tools, side by side where there's
+   room. The whole tile is the link. */
+.more-tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+}
+
+.more-tools a {
+  display: block;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.more-tools a:hover {
+  border-color: var(--accent);
+}
+
+.more-tools b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--accent);
+}
+
+.more-tools a:hover b {
+  text-decoration: underline;
+}
+
 .facts {
   margin: 0;
   display: flex;

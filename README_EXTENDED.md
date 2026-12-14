@@ -58,6 +58,7 @@ this started). TypeScript is strict, including `noUncheckedIndexedAccess`.
 | `src/views/importer.tsx` | Importing from anywhere, one file at a time: the top bar's Import, Settings' Import JSON, a file dropped on any page, the Replace? dialog and the notice. As in the Habit Tracker. |
 | `src/views/about.tsx` | The About card: About and How to use dialogs, version, links to GitHub. |
 | `src/views/support.tsx`, `src/share.ts` | The Support card: the Buy me a coffee link, and Share the tracker (the share sheet on a phone, the link copied on a computer). |
+| `src/views/more-tools.tsx` | More from the same maker: the Habit Tracker and the RDR2 Crafting Guide, in the README's words. |
 | `src/offline.ts`, `src/service-worker.js` | The offline copy: registering it, its status, checking for updates. |
 | `src/derive.ts` | Every computed figure. Plain functions, no UI. |
 | `src/entries.ts` | Entry-form logic: drafts, checks, transfer-category suggestion, duplicating. |
@@ -436,7 +437,7 @@ already exists, it is left alone. A closed year can be reopened.
 | Reports | `views/reports.tsx` | Loaded on demand (see Charts). Earning, Expense, and Savings and investment reports are tabbed sections; each remembers its tab in `sessionStorage`. Expense reports has a Subscriptions tab, before Credit card usage: `subscriptions` (`derive.ts`) groups expenses with any tag named Subscription(s) by item name (`itemKey`), tells how often each is paid from the median gap (same-day payments with one name count as one, at their sum), last year's payments included (loaded with `loadYear`), and judges it active as of the latest entry not after today (a year entered ahead: its latest entry). A row opens the Ledger with its `item` filter, an exact `itemKey` match shown as a chip, and with `itemTags` when there are two Subscription tags; a row paid only last year doesn't open. |
 | Accounts | `views/accounts.tsx` | Accounts can be deleted only when no entry uses them. Categories always (entries move to Uncategorized), and tags always (they come off their entries). |
 | Over the years | `views/years.tsx` | In the menu only with two or more years; the year picker shows "All years" there. Loads every year (`loadAllYears` in `state.ts`, upgraded in memory like `openYear`) and runs `summarize` on each, everyone together. Loaded on demand with the charts. |
-| Settings | `views/settings.tsx`, `views/about.tsx`, `views/hide-numbers-switch.tsx` (Appearance, and over the close-year balances) | Import, export, close/reopen, delete a year, start from scratch, the year's IRA settings, appearance, offline, erase everything, the demo file, Support the tracker, about. |
+| Settings | `views/settings.tsx`, `views/about.tsx`, `views/hide-numbers-switch.tsx` (Appearance, and over the close-year balances) | Import, export, close/reopen, delete a year, start from scratch, the year's IRA settings, appearance, offline, erase everything, the demo file, Support the tracker, More from the same maker, about. |
 
 Routing is by URL hash (`#/ledger`), which works on any static host.
 

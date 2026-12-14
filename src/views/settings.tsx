@@ -16,6 +16,7 @@ import { HideNumbers } from "./hide-numbers-switch";
 import { DateInput } from "./date-field";
 import { DemoLink } from "./demo-link";
 import { AboutCard } from "./about";
+import { MoreToolsCard } from "./more-tools";
 import { SupportCard } from "./support";
 import { FolderCard } from "./folder";
 import { IconButton } from "./icons";
@@ -188,6 +189,7 @@ export function SettingsView() {
     <EraseCard onDone={(text) => { errors.value = []; message.value = text; }} />
     <InstallCard />
     <SupportCard />
+    <MoreToolsCard />
     <AboutCard />
     </>
   );

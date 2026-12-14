@@ -1,6 +1,6 @@
 # Money Tracker
 
-**Version 8.0.21** ·
+**Version 8.0.22** ·
 [Use it online](https://arindambose.com/personal-money-tracker/)
 
 Keep track of what you earn, spend, save and invest, one year at a time.
@@ -112,7 +112,7 @@ A thin strip under the top bar (except on Over the years) shows when the open ye
 - **Appearance**: light, dark or as your device, and **Hide numbers**, which shows every amount as dots, for when someone can see the screen.
 - **Offline**: whether it's ready to use offline, with **Check for updates**.
 - **On your home screen**: install it as an app (an **Install** button where the browser offers one, its own steps where it doesn't).
-- A **demo file** to try, **Support the tracker** (Buy me a coffee, or share the link), and **About**.
+- A **demo file** to try, **Support the tracker** (Buy me a coffee, or share the link), the other two tools, and **About**.
 
 ## Handy keys on the Ledger
 
