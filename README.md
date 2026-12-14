@@ -1,6 +1,6 @@
 # Money Tracker
 
-**Version 8.0.20** ·
+**Version 8.0.21** ·
 [Use it online](https://arindambose.com/personal-money-tracker/)
 
 Keep track of what you earn, spend, save and invest, one year at a time.
@@ -123,6 +123,16 @@ A thin strip under the top bar (except on Over the years) shows when the open ye
 | <kbd>Enter</kbd> | Save the form, or edit the selected row |
 | <kbd>Esc</kbd> | Close the form, or clear the search (again to leave it) |
 | <kbd>D</kbd> | Duplicate the selected row (the copy's name ends in "(new)") |
+
+## More from the same maker
+
+Two more free tools, made the same way: no ads, no sign-up, they work offline, and what you enter stays
+with you.
+
+- **[Habit Tracker](https://arindambose.com/personal-habit-tracker/)** ([source](https://github.com/arindam-bose/personal-habit-tracker)): tick off your daily habits, log sleep and
+  screen time, and see your scores, streaks, heatmaps and monthly reports.
+- **[RDR2 Crafting Guide](https://arindambose.com/rdr2-crafting-guide/)** ([source](https://github.com/arindam-bose/rdr2-crafting-guide)): for Red Dead Redemption 2's story
+  mode: what you can craft, what it needs, and what you already have.
 
 ---
 
