@@ -29,7 +29,7 @@ export function SupportCard() {
     <section class="panel settings support">
       <h2>Support the tracker</h2>
       <p class="muted">
-        The tracker is free, with no ads and no accounts, and your ledger never leaves this browser -
+        The tracker is free, with no ads and no accounts, and the tracker never sends your ledger anywhere -
         it will stay that way. If it showed you where the money goes, a coffee keeps it going - and so
         does passing it on to a friend who'd like to know the same.
       </p>

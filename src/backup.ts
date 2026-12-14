@@ -4,8 +4,8 @@
 import { getSetting, loadYear, putSetup, replaceYear, setSetting } from "./db";
 import { localToday } from "./derive";
 import { detectDevice, type Device } from "./device";
-import { iraLimitOf, withChange, withoutPeople } from "./setup";
-import { PIN_SETTINGS, type FileSettings, type YearFile } from "./types";
+import { iraLimitOf, withChange, withUniqueAccountNames, withoutPeople } from "./setup";
+import { PIN_SETTINGS, type FileSettings, type YearFile, type YearSetup } from "./types";
 import { validateYearFile, type ValidationResult } from "./validate";
 
 /** Build the backup file for a stored year, or null if the year isn't stored. */
@@ -15,7 +15,8 @@ export async function exportYear(year: number, now = new Date()): Promise<YearFi
   // A closed year saved before people were dropped still holds them in storage; the backup leaves them out.
   const cleaned = withoutPeople(stored);
   const data = cleaned ? withChange(stored, cleaned) : stored;
-  const { setup } = data;
+  // Accounts sharing a name, in a closed year from before that was refused, would be refused on the way back in.
+  const setup = withUniqueAccountNames(data.setup);
   const settings: FileSettings = {};
   const saved = await Promise.all(PIN_SETTINGS.map((key) => getSetting(key)));
   PIN_SETTINGS.forEach((key, i) => { if (saved[i]?.length) settings[key] = saved[i]; });
@@ -44,17 +45,18 @@ export async function exportYear(year: number, now = new Date()): Promise<YearFi
 
 /**
  * Validate parsed JSON and, if it is a valid year file, store it, replacing that year.
- * The file being imported is itself a backup, so it counts as the last backup.
+ * The file being imported is itself a backup, so it counts as the last backup, unless `kept` says
+ * when that was (a connected folder's file isn't one).
  * Its app-wide settings are used only where this device has none yet, so restoring an old
  * year never undoes today's choices.
  */
-export async function importYear(data: unknown): Promise<ValidationResult> {
+export async function importYear(data: unknown, kept?: Pick<YearSetup, "lastBackupAt">): Promise<ValidationResult> {
   const result = validateYearFile(data);
   if (!result.ok) return result;
   const { file } = result;
   // A file without a usable export time (hand-made, say) still imports; it just isn't a dated backup.
   const exported = Date.parse(file.exportedAt);
-  await replaceYear(file, Number.isNaN(exported) ? {} : { lastBackupAt: new Date(exported).toISOString() });
+  await replaceYear(file, kept ?? (Number.isNaN(exported) ? {} : { lastBackupAt: new Date(exported).toISOString() }));
   for (const key of PIN_SETTINGS) {
     const pinned = file.settings?.[key];
     if (pinned && (await getSetting(key)) === undefined) await setSetting(key, pinned);
@@ -94,9 +96,12 @@ export async function readJsonFile(file: File): Promise<unknown> {
   }
 }
 
+/** A year file as it is written out, by Backup and to a connected folder alike. */
+export const yearFileText = (file: YearFile): string => JSON.stringify(file, null, 1);
+
 /** Hand a year file to the browser to download under `name`. */
 export function saveYearFile(file: YearFile, name: string): void {
-  const blob = new Blob([JSON.stringify(file, null, 1)], { type: "application/json" });
+  const blob = new Blob([yearFileText(file)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

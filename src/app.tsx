@@ -3,15 +3,17 @@ import { useEffect, useRef } from "preact/hooks";
 import { version } from "../package.json";
 import { chooseConsent, consentAsked, takeConsentOpener, type Consent } from "./analytics";
 import { lastUpdatedAt, updatedAt } from "./derive";
+import { findFolder, folderProblems, folderState, startFolder } from "./folder";
 import { updateReady } from "./offline";
 import { backupDue, backupText, requestPersistence } from "./storage";
-import { backUpYear, current, loadSettings, openYear, persistState, years } from "./state";
+import { backUpYear, current, followOtherTabs, loadSettings, openYear, persistState, switchYear, years } from "./state";
 import type { ComponentType } from "preact";
 import { AccountsView } from "./views/accounts";
 import { AddMenu } from "./views/add-menu";
 import { BudgetView } from "./views/budget";
 import { useDismiss } from "./views/hooks";
 import { DashboardView } from "./views/dashboard";
+import { FolderLayer, FolderStatus } from "./views/folder";
 import { Icon } from "./views/icons";
 import { ImportButton, ImportLayer } from "./views/importer";
 import { LedgerView } from "./views/ledger";
@@ -66,7 +68,9 @@ export function App() {
 
   useEffect(() => {
     requestPersistence().then((s) => (persistState.value = s));
-    openYear();
+    // The folder after the ledger itself: what's stored here shows at once, whatever the folder does.
+    findFolder().then(() => openYear()).then(startFolder);
+    followOtherTabs();
     loadSettings();
     const onHash = () => {
       page.value = pageFromHash();
@@ -83,7 +87,10 @@ export function App() {
   const allYears = page.value === "years" && years.value.length > 1;
   const setup = current.value?.setup;
   const hasEntries = !!current.value && current.value.expenses.length + current.value.earnings.length + current.value.transfers.length > 0;
-  const backupReminder = setup && backupDue(setup, hasEntries) ? backupText(setup.lastBackupAt) : null;
+  /** The open year is in a connected folder, so its backup isn't nagged about. */
+  const inFolder = ["checking", "saving", "saved"].includes(folderState.value.kind)
+    && !folderProblems.value.some((p) => p.year === setup?.year);
+  const backupReminder = setup && !inFolder && backupDue(setup, hasEntries) ? backupText(setup.lastBackupAt) : null;
   const updated = setup && lastUpdatedAt(setup);
 
   async function backUpNow() {
@@ -125,7 +132,7 @@ export function App() {
           {setup && !allYears && (
             <button type="button" class={`backup-btn ${backupReminder ? "backup-nag" : ""}`} onClick={backUpNow}
               aria-label={`${backupReminder ? `${backupReminder}. ` : ""}Back up ${setup.year}`}
-              title={`${backupReminder ? `${backupReminder}. ` : ""}Downloads ${setup.year} as a JSON file. Your data lives only in this browser.`}>
+              title={`${backupReminder ? `${backupReminder}. ` : ""}Downloads ${setup.year} as a JSON file. ${folderState.value.kind === "none" ? "Your data lives only in this browser." : "A dated copy, apart from the folder you connected."}`}>
               <Icon name="export" />
               {/* Next to Reload's own text, both wouldn't fit. */}
               {backupReminder && !updateReady.value && <span class="long">{backupReminder} · </span>}
@@ -133,7 +140,7 @@ export function App() {
             </button>
           )}
           {allYears ? <span class="muted">All years</span> : years.value.length > 0 && (
-            <select aria-label="Year" value={setup?.year} onChange={(e) => openYear(Number(e.currentTarget.value))}>
+            <select aria-label="Year" value={setup?.year} onChange={(e) => switchYear(Number(e.currentTarget.value))}>
               {years.value.map((y) => <option value={y.setup.year}>{y.setup.year}</option>)}
             </select>
           )}
@@ -152,9 +159,12 @@ export function App() {
           </p>
         </div>
       )}
-      {updated && !allYears && (
+      {((updated && !allYears) || folderState.value.kind !== "none") && (
         <div class="status-strip">
-          <p>Last updated {updatedAt(updated)}</p>
+          <p>
+            {updated && !allYears && <span>Last updated {updatedAt(updated)}</span>}
+            <FolderStatus />
+          </p>
         </div>
       )}
       <main>
@@ -165,9 +175,13 @@ export function App() {
           © 2026 - Made with love by <a href="https://arindambose.com/" target="_blank" rel="noopener noreferrer">Arindam Bose</a>,
           powered by <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>
         </p>
-        <p>Your ledger stays in this browser: nothing is uploaded, and it works offline.</p>
+        <p>
+          Your ledger stays in this browser{folderState.value.kind !== "none" && <>, and in the folder you connected</>}:
+          the tracker uploads nothing, and it works offline.
+        </p>
       </footer>
       <ImportLayer />
+      <FolderLayer />
       {/* The cookie question sits where the Add button would. */}
       {consentAsked.value ? <ConsentBanner /> : <AddMenu />}
     </>

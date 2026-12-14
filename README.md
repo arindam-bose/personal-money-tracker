@@ -1,6 +1,6 @@
 # Money Tracker
 
-**Version 8.0.17** ·
+**Version 8.0.22** ·
 [Use it online](https://arindambose.com/personal-money-tracker/)
 
 Keep track of what you earn, spend, save and invest, one year at a time.
@@ -16,7 +16,20 @@ doing against your monthly budgets.
 - **You are the backup.**
   - **Backup** in the top bar downloads the open year (an icon on a phone). It turns red a week after your last backup, if anything changed since.
   - To restore, use **Import** beside it, or drop the file anywhere on the page. You're asked before a year you already have is replaced.
+- **Or save to a folder by itself**, in Chrome, Edge and other browsers like them (see below).
 - **Works offline.** Once opened, the tracker keeps a copy of itself. New versions download by themselves; **Reload** in the top bar (or the Offline card in Settings) switches to them.
+
+### Save to a folder
+
+Optional, and not in Firefox or Safari, which can't connect a folder; there the tracker works as it always has.
+**Connect a folder** on the Settings page, or on any page while there's no data yet.
+
+- Every year is saved as a file of its own (`money-tracker-2026.json`), a second after each change. Year files already in the folder are loaded. Dated backups there are left alone.
+- The tracker still opens from your browser, so a missing folder never hides your ledger. The line under the top bar says whether it's saved. If it says **Reconnect**, the browser wants you to allow the folder again; pick "Allow on every visit" if it's offered.
+- A change made to a file, by the tracker on another computer, say, is loaded when you come back to the page. If both sides changed, you're asked which to keep.
+- Disconnecting, deleting a year or erasing everything leaves the files where they are.
+- The files are in the backup's format, so any browser can **Import** them.
+- They aren't encrypted, like any backup, so pick a folder only you can open. The tracker sends nothing anywhere, but if Dropbox, Google Drive or the like keeps the folder in step, that service has a copy too.
 
 ## Getting started
 
@@ -93,12 +106,13 @@ A thin strip under the top bar (except on Over the years) shows when the open ye
 ### Settings
 
 - **Import** a year (one you already have shows both sets of counts side by side, differences highlighted, before replacing it), or **start** one from scratch, from January 1 or any later day.
+- **Save to a folder** by itself, where the browser can.
 - **Back up**, and **close** a finished year, which starts the next one from its closing balances.
 - Each year's **IRA limit**; **Delete…** a year (import its backup to bring it back); **Erase everything**.
 - **Appearance**: light, dark or as your device, and **Hide numbers**, which shows every amount as dots, for when someone can see the screen.
 - **Offline**: whether it's ready to use offline, with **Check for updates**.
 - **On your home screen**: install it as an app (an **Install** button where the browser offers one, its own steps where it doesn't).
-- A **demo file** to try, **Support the tracker** (Buy me a coffee, or share the link), and **About**.
+- A **demo file** to try, **Support the tracker** (Buy me a coffee, or share the link), the other two tools, and **About**.
 
 ## Handy keys on the Ledger
 
@@ -109,6 +123,16 @@ A thin strip under the top bar (except on Over the years) shows when the open ye
 | <kbd>Enter</kbd> | Save the form, or edit the selected row |
 | <kbd>Esc</kbd> | Close the form, or clear the search (again to leave it) |
 | <kbd>D</kbd> | Duplicate the selected row (the copy's name ends in "(new)") |
+
+## More from the same maker
+
+Two more free tools, made the same way: no ads, no sign-up, they work offline, and what you enter stays
+with you.
+
+- **[Habit Tracker](https://arindambose.com/personal-habit-tracker/)** ([source](https://github.com/arindam-bose/personal-habit-tracker)): tick off your daily habits, log sleep and
+  screen time, and see your scores, streaks, heatmaps and monthly reports.
+- **[RDR2 Crafting Guide](https://arindambose.com/rdr2-crafting-guide/)** ([source](https://github.com/arindam-bose/rdr2-crafting-guide)): for Red Dead Redemption 2's story
+  mode: what you can craft, what it needs, and what you already have.
 
 ---
 

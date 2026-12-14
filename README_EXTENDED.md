@@ -5,7 +5,8 @@ worked out, storage and backups, the Notion importer, and the tests. For what th
 tracker is and how to use it, start with the [README](README.md).
 
 A static site: Vite + Preact + TypeScript, built to plain files. All data lives in
-the browser's IndexedDB; a JSON file per year is the backup. There is no server.
+the browser's IndexedDB; a JSON file per year is the backup, and can be
+kept in a folder the user connects, where the browser allows it. There is no server.
 
 ## Running it
 
@@ -46,6 +47,8 @@ this started). TypeScript is strict, including `noUncheckedIndexedAccess`.
 | `src/validate.ts` | Checks an imported file before anything is stored. |
 | `src/db.ts` | IndexedDB storage. |
 | `src/backup.ts` | JSON import and export. |
+| `src/folder.ts` | Saving to a connected folder: which side wins when the tracker and a file differ, and where it stands. `src/file-system.d.ts` has the browser types it needs that TypeScript leaves out. |
+| `src/views/folder.tsx`, `src/views/connect-folder.tsx` | Its Settings card, the status strip's words, the question when both sides changed, and the Connect button. |
 | `src/demo.ts` | The demo file on the Settings page, built from the standard setup. |
 | `src/year.ts` | When a year's tracking starts: its start date, or January 1. |
 | `src/device.ts` | The browser and system, for backup file names. |
@@ -55,6 +58,7 @@ this started). TypeScript is strict, including `noUncheckedIndexedAccess`.
 | `src/views/importer.tsx` | Importing from anywhere, one file at a time: the top bar's Import, Settings' Import JSON, a file dropped on any page, the Replace? dialog and the notice. As in the Habit Tracker. |
 | `src/views/about.tsx` | The About card: About and How to use dialogs, version, links to GitHub. |
 | `src/views/support.tsx`, `src/share.ts` | The Support card: the Buy me a coffee link, and Share the tracker (the share sheet on a phone, the link copied on a computer). |
+| `src/views/more-tools.tsx` | More from the same maker: the Habit Tracker and the RDR2 Crafting Guide, in the README's words. |
 | `src/offline.ts`, `src/service-worker.js` | The offline copy: registering it, its status, checking for updates. |
 | `src/derive.ts` | Every computed figure. Plain functions, no UI. |
 | `src/entries.ts` | Entry-form logic: drafts, checks, transfer-category suggestion, duplicating. |
@@ -256,7 +260,8 @@ moves between your own accounts aren't shown.
 - `expenses`, `earnings`, `transfers`: one record per entry, keyed by
   `[year, id]`, because ids like `e0001` repeat every year.
 - `settings`: app-wide values (pinned tags, the year last opened, whether the
-  dashboard's net worth leaves loans out).
+  dashboard's net worth leaves loans out, the connected folder and what was last
+  agreed with it).
 
 Replacing a year on import runs in one transaction: if anything fails, the old
 data stays. The app calls `navigator.storage.persist()` on start so the browser
@@ -306,6 +311,8 @@ through an action that writes to IndexedDB first, then updates the signal.
 turn comes. Without that, two quick changes (typing budgets down a column, rapid
 ledger saves) read the same old setup and the second overwrote the first;
 `tests/state.test.ts` guards against it.
+Each change is announced to other open tabs (`followOtherTabs`, a BroadcastChannel), which
+load the year again, so no tab writes an old copy back.
 
 ### Starting partway through a year
 
@@ -376,6 +383,42 @@ is typed `Required<YearFile>`, so a field added later must be added there too. W
 purpose: `lastBackupAt` (an import counts as a backup at `exportedAt`), the year
 last opened, and per-tab filters and periods.
 
+### Saving to a folder
+
+`src/folder.ts`, the same as the Habit Tracker's, with the File System Access API, so only where `showDirectoryPicker`
+exists (Chromium browsers). The folder's handle is stored in `settings`. The page never
+learns the folder's path, only its name. On a later visit the browser may want it allowed
+again, which takes a click (`reconnectFolder`).
+
+IndexedDB stays the working copy and the folder mirrors it: one
+`money-tracker-<year>.json` per year (`folderFileName`), in the backup's format. Every
+action in `state.ts` raises `changes`; a second after the first one, `syncFolder` goes
+through every year, stored or in the folder. It also runs on start and whenever the tab or
+its window is left or come back to. Syncs run one at a time, across tabs too (a Web Lock).
+
+`folderSynced` keeps, per year, a hash of the content the two last agreed on
+(`contentHash`: not the export or change times, nor the app-wide settings). An older
+year is hashed as brought up to date (`upgrade` in `state.ts`) and with its IRA limit filled
+in, since opening and exporting it do that, and it isn't a change the user made. Then, in
+`syncYear`:
+
+| The tracker's year | The file | What happens |
+|---|---|---|
+| changed or new | unchanged or missing | the file is written |
+| unchanged or never stored | changed or new | the file is loaded |
+| changed | changed | the user is asked (`differs`) |
+| stored | can't be read | left alone until the user says to save over it (`damaged`) |
+| any | in use by another program | tried again next time, without holding up the other years (`failed`) |
+| deleted here | any | left alone, and not loaded back |
+
+Change times can't decide it: closing a year doesn't set them, and clocks differ. A
+deleted year is kept as `""`, which matches nothing, so starting that year again asks
+before its old file is replaced. A load runs in turn with the other actions and checks
+the tracker's year is still what it was when that was decided. It waits (`waiting`) while a
+dialog is open or an existing item is being edited (a form with `data-editing`), so Save can't
+put the old version back. An empty file, left by a first save cut short, counts as missing. Pins go into a file
+with the next change to its year, not by themselves.
+
 ### Closing a year
 
 `closeYear` makes the year read-only and starts the next one
@@ -394,7 +437,7 @@ already exists, it is left alone. A closed year can be reopened.
 | Reports | `views/reports.tsx` | Loaded on demand (see Charts). Earning, Expense, and Savings and investment reports are tabbed sections; each remembers its tab in `sessionStorage`. Expense reports has a Subscriptions tab, before Credit card usage: `subscriptions` (`derive.ts`) groups expenses with any tag named Subscription(s) by item name (`itemKey`), tells how often each is paid from the median gap (same-day payments with one name count as one, at their sum), last year's payments included (loaded with `loadYear`), and judges it active as of the latest entry not after today (a year entered ahead: its latest entry). A row opens the Ledger with its `item` filter, an exact `itemKey` match shown as a chip, and with `itemTags` when there are two Subscription tags; a row paid only last year doesn't open. |
 | Accounts | `views/accounts.tsx` | Accounts can be deleted only when no entry uses them. Categories always (entries move to Uncategorized), and tags always (they come off their entries). |
 | Over the years | `views/years.tsx` | In the menu only with two or more years; the year picker shows "All years" there. Loads every year (`loadAllYears` in `state.ts`, upgraded in memory like `openYear`) and runs `summarize` on each, everyone together. Loaded on demand with the charts. |
-| Settings | `views/settings.tsx`, `views/about.tsx`, `views/hide-numbers-switch.tsx` (Appearance, and over the close-year balances) | Import, export, close/reopen, delete a year, start from scratch, the year's IRA settings, appearance, offline, erase everything, the demo file, Support the tracker, about. |
+| Settings | `views/settings.tsx`, `views/about.tsx`, `views/hide-numbers-switch.tsx` (Appearance, and over the close-year balances) | Import, export, close/reopen, delete a year, start from scratch, the year's IRA settings, appearance, offline, erase everything, the demo file, Support the tracker, More from the same maker, about. |
 
 Routing is by URL hash (`#/ledger`), which works on any static host.
 
@@ -488,6 +531,9 @@ have their own `tests/tsconfig.json` so Node's types stay out of the app).
   and saves back byte for byte, and the report functions add up. With
   `data/Notion-<year>/` present they also compare every figure with Notion's
   export. Consecutive years are checked to roll into each other.
+- **Folder test** (`folder.test.ts`): against a stand-in folder, each row of the table
+  under Saving to a folder, an older year brought up to date, a change landing while a file
+  is read, a folder that's gone or not allowed, and disconnecting and erasing leaving the files.
 - **Share test** (`share.test.ts`): a phone opens its share sheet, a computer copies
   the link, closing the sheet (or a second tap while it's open) says nothing, a sheet
   that fails falls back to copying, and a Cmd-, Ctrl- or Shift-click is left to the

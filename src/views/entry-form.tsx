@@ -127,7 +127,7 @@ export function EntryForm({ initial, onClose }: Props) {
   const role = earningRole(d, setup);
 
   return (
-    <form class={`entry-form kind-${d.kind}`} onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate>
+    <form class={`entry-form kind-${d.kind}`} data-editing={editing ? "" : undefined} onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate>
       <div class="kind-tabs" role="tablist">
         {(["earning", "expense", "transfer"] as Kind[]).map((k) => (
           <button type="button" role="tab" aria-selected={d.kind === k} class={d.kind === k ? "active" : ""} onClick={() => switchKind(k)}>

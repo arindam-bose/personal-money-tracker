@@ -75,6 +75,11 @@ export function AboutCard() {
             with <b>Backup</b> in the top bar (it turns red after a week). If you clear your browser data or switch
             devices, bring that file back with <b>Import</b>, beside Backup, or drop it anywhere on the page.
           </p>
+          <p>
+            In Chrome, Edge and browsers like them, <b>Save to a folder</b> on this page saves every change to a
+            folder on your computer by itself. It's optional. The tracker still sends nothing anywhere, though if the
+            folder is one that Dropbox, Google Drive or the like keeps in step, that service has a copy too.
+          </p>
         </DialogFact>
         <DialogFact term="How to use this tool" title="How to use Money Tracker">
           <h3>Getting started</h3>

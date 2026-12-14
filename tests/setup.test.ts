@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_MEMBER, SetupError, blankSetup, deleteMember, memberUses, membersOf, saveMember, withoutPeople, deleteAccount, duplicateAccount, deleteCategory, deleteTag, saveAccount, saveCategory,
+  DEFAULT_MEMBER, SetupError, blankSetup, deleteMember, memberUses, membersOf, saveMember, withUniqueAccountNames, withoutPeople, deleteAccount, duplicateAccount, deleteCategory, deleteTag, saveAccount, saveCategory,
   saveTag, usageOf,
 } from "../src/setup";
 import { uncategorizedId, withUncategorized } from "../src/categories";
@@ -45,6 +45,20 @@ describe("accounts", () => {
     const s = saveAccount(setup, { ...card, name: "Visa" });
     expect(s.accounts.find((a) => a.id === "a_card")!.name).toBe("Visa");
     expect(s.accounts).toHaveLength(setup.accounts.length);
+  });
+
+  it("counts spaces around a stored name as the same name, as an import does", () => {
+    const spaced = { ...setup, accounts: setup.accounts.map((a) => (a.id === "a_checking" ? { ...a, name: "Checking " } : a)) };
+    expect(() => saveAccount(spaced, { id: "", name: "Checking", type: "checking", ref: "", opening: 0 })).toThrow("already");
+  });
+
+  it("gives accounts that share a name one each: the number after it, or a count", () => {
+    const named = (...list: [string, string][]) => withUniqueAccountNames({
+      ...setup, accounts: list.map(([name, ref], i) => ({ id: `a_${i}`, name, ref, type: "checking" as const, opening: 0 })),
+    }).accounts.map((a) => a.name);
+    expect(named(["Visa", "1"], ["visa ", "2"], ["Visa", "2"])).toEqual(["Visa", "visa (2)", "Visa (2, 2)"]);
+    expect(named(["Cash", ""], ["Cash", ""], ["Cash (2)", ""], ["Cash", ""])).toEqual(["Cash", "Cash (3)", "Cash (2)", "Cash (4)"]);
+    expect(withUniqueAccountNames(setup)).toBe(setup);
   });
 
   it("refuses a name another account has, even with a different number", () => {

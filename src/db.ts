@@ -46,6 +46,13 @@ export interface Settings {
   pinnedYearCategories: string[];
   /** True to leave what loans owe out of net worth on the dashboard. Left out, they count. */
   netWorthWithoutLoans: boolean;
+  /** The folder the years are saved to, if one is connected (folder.ts). */
+  folder: FileSystemDirectoryHandle;
+  /**
+   * By year, the hash of what the tracker and the folder's file last agreed on. "" for a year that's
+   * known but agrees on nothing: deleted here, or waiting on the user to choose.
+   */
+  folderSynced: Record<number, string>;
 }
 
 // --- Small promise wrappers around the callback-style IndexedDB API ---
@@ -140,14 +147,9 @@ export async function loadYear(year: number): Promise<YearData | null> {
   return setup ? { setup, expenses, earnings, transfers } : null;
 }
 
-/**
- * Store a whole year from an imported file, replacing anything already stored for it.
- * Runs in one transaction: if anything fails, the old data is left untouched.
- */
-export async function replaceYear(file: YearFile, extra: Pick<YearSetup, "lastBackupAt"> = {}): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(["years", ...ENTRY_KINDS], "readwrite");
-  const setup: YearSetup = {
+/** The setup part of a year file. */
+export function setupOf(file: YearFile, extra: Pick<YearSetup, "lastBackupAt"> = {}): YearSetup {
+  return {
     year: file.year,
     ...(file.start ? { start: file.start } : {}),
     ...(file.closed ? { closed: true } : {}),
@@ -162,7 +164,16 @@ export async function replaceYear(file: YearFile, extra: Pick<YearSetup, "lastBa
     ...(file.setupChangedAt ? { setupChangedAt: file.setupChangedAt } : {}),
     ...extra,
   };
-  tx.objectStore("years").put(setup);
+}
+
+/**
+ * Store a whole year from an imported file, replacing anything already stored for it.
+ * Runs in one transaction: if anything fails, the old data is left untouched.
+ */
+export async function replaceYear(file: YearFile, extra: Pick<YearSetup, "lastBackupAt"> = {}): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(["years", ...ENTRY_KINDS], "readwrite");
+  tx.objectStore("years").put(setupOf(file, extra));
   for (const kind of ENTRY_KINDS) {
     const store = tx.objectStore(kind);
     store.delete(yearRange(file.year));
@@ -236,5 +247,22 @@ export async function setSetting<K extends keyof Settings>(key: K, value: Settin
   const db = await openDb();
   const tx = db.transaction("settings", "readwrite");
   tx.objectStore("settings").put(value, key);
+  await committed(tx);
+}
+
+export async function dropSettings(...keys: (keyof Settings)[]): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction("settings", "readwrite");
+  for (const key of keys) tx.objectStore("settings").delete(key);
+  await committed(tx);
+}
+
+/** Set one year's entry in `folderSynced`, in one transaction, so another year's set meanwhile isn't lost. */
+export async function setSynced(year: number, hash: string): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction("settings", "readwrite");
+  const settings = tx.objectStore("settings");
+  const all = await request(settings.get("folderSynced") as IDBRequest<Settings["folderSynced"] | undefined>);
+  settings.put({ ...all, [year]: hash }, "folderSynced");
   await committed(tx);
 }

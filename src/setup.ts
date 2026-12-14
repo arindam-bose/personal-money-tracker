@@ -78,7 +78,7 @@ function cleanName(name: string, what: string): string {
 
 function assertUniqueName(list: { id: string; name: string }[], name: string, id: string | undefined, what: string) {
   // Named as it's written there: "rewards card" clashes with "Rewards Card".
-  const other = list.find((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase());
+  const other = list.find((x) => x.id !== id && x.name.trim().toLowerCase() === name.trim().toLowerCase());
   if (other) throw new SetupError(`There's already ${/^[aeiou]/i.test(what) ? "an" : "a"} ${what} called “${other.name}”.`);
 }
 
@@ -160,7 +160,7 @@ export function duplicateAccount(setup: YearSetup, id: string): { setup: YearSet
   const at = setup.accounts.findIndex((a) => a.id === id);
   if (at < 0) throw new SetupError("That account no longer exists.");
   const { archived: _a, valuations: _v, closedOn: _c, ...original } = setup.accounts[at]!;
-  const taken = new Set(setup.accounts.map((a) => a.name.toLowerCase()));
+  const taken = new Set(setup.accounts.map((a) => a.name.trim().toLowerCase()));
   let name = `${original.name} (new)`;
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${original.name} (new ${n})`;
   const copy: Account = { ...original, id: idFor("a", name, new Set(setup.accounts.map((a) => a.id))), name };
@@ -442,6 +442,31 @@ export function withoutPeople(
     || expense.some((c, n) => c !== setup.categories.expense[n]);
   if (people === undefined && !roleChanged && !expenses.length && !earnings.length) return null;
   return { setup: { ...setup, categories: { ...setup.categories, expense, earning } }, expenses, earnings };
+}
+
+/**
+ * Give every account a name of its own, for a year stored before names had to be unique (v8.0.16):
+ * its own backup would otherwise be refused. The first keeps the name; the next gets its number
+ * after it, or a count. The same object if nothing had to change.
+ */
+export function withUniqueAccountNames(setup: YearSetup): YearSetup {
+  const key = (name: string) => name.trim().toLowerCase();
+  const all = new Set(setup.accounts.map((a) => key(a.name)));
+  if (all.size === setup.accounts.length) return setup;
+  const seen = new Set<string>();
+  const accounts = setup.accounts.map((a) => {
+    const own = a.name.trim();
+    let name = a.name;
+    if (seen.has(key(name))) {
+      const ref = a.ref.trim();
+      name = ref ? `${own} (${ref})` : `${own} (2)`;
+      for (let n = ref ? 2 : 3; all.has(key(name)); n++) name = `${own} (${ref ? `${ref}, ` : ""}${n})`;
+      all.add(key(name));
+    }
+    seen.add(key(name));
+    return name === a.name ? a : { ...a, name };
+  });
+  return { ...setup, accounts };
 }
 
 // --- Start date ---

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { exportYear, importYear } from "../src/backup";
-import { getSetting, listYears, loadYear, putEntryChange, setSetting } from "../src/db";
-import { backUpYear, closeYear, current, ensureTag, eraseEverything, loadAllYears, openYear, pins, refreshYears, removeEntry, removeYear, removeTag, saveEntry, setBudget, years } from "../src/state";
+import { getSetting, listYears, loadYear, putEntryChange, putSetup, setSetting } from "../src/db";
+import { backUpYear, closeYear, current, ensureTag, eraseEverything, followOtherTabs, loadAllYears, openYear, pins, refreshYears, removeEntry, removeYear, removeTag, saveEntry, setBudget, years } from "../src/state";
 import { demoYear } from "../src/demo";
 import { freshDb, sample } from "./helpers";
 
@@ -236,5 +236,40 @@ describe("delete a year", () => {
     await importYear(backup);
     await openYear(2026);
     expect(current.value!.expenses).toHaveLength(sample().expenses.length);
+  });
+});
+
+describe("other tabs", () => {
+  it("shows what another tab changes, and doesn't write its own old copy back over it", async () => {
+    const stop = followOtherTabs();
+    const otherTab = new BroadcastChannel("money-tracker-changes");
+    try {
+      // The other tab has 2025 open, and adds a tag to 2026 (from a connected folder, say).
+      const { setup } = (await loadYear(2026))!;
+      await putSetup({ ...setup, tags: [...setup.tags, { id: "t_other", name: "Other tab" }] });
+      await setSetting("activeYear", 2025);
+      otherTab.postMessage("changed");
+      const names = () => current.value!.setup.tags.map((t) => t.id);
+      await vi.waitFor(() => expect(names()).toContain("t_other"));
+      expect(await getSetting("activeYear")).toBe(2025);
+      // And this tab's changes are announced to it.
+      const told = new Promise((r) => (otherTab.onmessage = r));
+      await setBudget("default", "ce_food", 1);
+      await told;
+      expect((await loadYear(2026))!.setup.tags.map((t) => t.id)).toContain("t_other");
+    } finally {
+      otherTab.close();
+      stop();
+    }
+  });
+
+  it("keeps the same list of years while nothing in it changed", async () => {
+    await refreshYears(); // opening the sample brought it up to date
+    const before = years.value;
+    await refreshYears();
+    expect(years.value).toBe(before);
+    await setBudget("default", "ce_food", 1);
+    await refreshYears();
+    expect(years.value).not.toBe(before);
   });
 });

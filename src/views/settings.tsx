@@ -1,5 +1,5 @@
 // Settings page. Your data: import a year from JSON (see importer.tsx) or start one from scratch (or download the
-// demo), export (back up), close, reopen and delete years. Then the open year's IRA settings,
+// demo), export (back up), close, reopen and delete years. Then saving to a folder (see folder.tsx), the open year's IRA settings,
 // Appearance (light or dark), Offline (the cached copy and updates), Erase everything, On your home screen, Support the tracker, and About.
 
 import { useSignal } from "@preact/signals";
@@ -8,7 +8,7 @@ import { formatCents, parseCents } from "../money";
 import { localToday, shortDate } from "../derive";
 import { closingBalances, nextYearSetup } from "../rollover";
 import {
-  backUpYear, closeYear, current, eraseEverything, iraLimit, ledger, openYear, persistState, readOnly, removeYear, reopenYear, saveIraBeforeStart, saveIraLimit, startYear, years,
+  backUpYear, closeYear, current, eraseEverything, iraLimit, ledger, persistState, readOnly, removeYear, reopenYear, saveIraBeforeStart, saveIraLimit, startYear, switchYear, years,
 } from "../state";
 import { IRA_LIMITS, iraLimitOf } from "../setup";
 import { HIDDEN_AMOUNT, maskedCents, numbersHidden } from "../hide-numbers";
@@ -16,7 +16,9 @@ import { HideNumbers } from "./hide-numbers-switch";
 import { DateInput } from "./date-field";
 import { DemoLink } from "./demo-link";
 import { AboutCard } from "./about";
+import { MoreToolsCard } from "./more-tools";
 import { SupportCard } from "./support";
+import { FolderCard } from "./folder";
 import { IconButton } from "./icons";
 import { ImportButton, importsStarted } from "./importer";
 import { checkForUpdates, offlineChanged, offlineStatus, updateReady } from "../offline";
@@ -180,12 +182,14 @@ export function SettingsView() {
         </ul>
       )}
     </section>
+    <FolderCard />
     {current.value && <YearSettings key={current.value.setup.year} />}
     <AppearanceCard />
     <OfflineCard />
     <EraseCard onDone={(text) => { errors.value = []; message.value = text; }} />
     <InstallCard />
     <SupportCard />
+    <MoreToolsCard />
     <AboutCard />
     </>
   );
@@ -500,7 +504,7 @@ function CloseYearPanel(props: { year: number; onDone: (message: string) => void
   const { year } = props;
   // Closing works on the open year, so switch to it first if needed.
   useEffect(() => {
-    if (current.value?.setup.year !== year) openYear(year);
+    if (current.value?.setup.year !== year) switchYear(year);
   }, [year]);
   if (current.value?.setup.year !== year) return <p class="muted">Opening {year}…</p>;
   const data = current.value;
