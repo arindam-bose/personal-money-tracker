@@ -253,15 +253,9 @@ a {
   }
 }
 
-/* Phones: the version goes under the title, small, and Backup is just its icon,
+/* Phones: the version is small, and Backup is just its icon,
    to leave the bar room for its buttons. */
 @media (max-width: 600px) {
-  .topbar h1 {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.15;
-  }
-
   .topbar .version {
     font-size: 11px;
   }
@@ -320,10 +314,67 @@ a {
   }
 }
 
-/* The narrowest phones: the name keeps its old size, or ☰ is pushed off the edge. */
-@media (max-width: 374px) {
+/* Narrow phones: the bar's sides, gaps and buttons draw in, and the name is smaller, so the name,
+   its version and ☰ all fit on one line. */
+@media (max-width: 399px) {
+  .topbar {
+    padding: 0 6px;
+  }
+
   .topbar h1 {
     font-size: 17px;
+    margin-right: 6px;
+  }
+
+  .topbar .version {
+    font-size: 10px;
+  }
+
+  .topbar-right {
+    gap: 3px;
+  }
+
+  .backup-btn,
+  .button.import-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .topbar-right select {
+    font-size: 14px;
+    padding: 4px 2px;
+  }
+
+  .menu-btn {
+    padding: 4px 7px;
+  }
+}
+
+/* Smaller phones: the name is smaller still. */
+@media (max-width: 359px) {
+  .topbar h1 {
+    font-size: 15px;
+  }
+}
+
+/* The narrowest phones (320px): the name and the buttons give the last few pixels. */
+@media (max-width: 339px) {
+  .topbar h1 {
+    font-size: 14px;
+  }
+
+  .topbar-right {
+    gap: 2px;
+  }
+
+  .backup-btn,
+  .button.import-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .topbar-right select {
+    padding: 3px 0;
   }
 }
 
